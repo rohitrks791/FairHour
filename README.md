@@ -1,19 +1,42 @@
-# FairHour
-Who keeps taking the late call? Compare a fixed weekly UTC meeting with a rotation that shares minutes outside working hours.
+# FairHour • Working hours across borders
 
-## Design
-For an individual distributed team, show four dates, local start times, totals per city and the worst individual burden. Enumerate 30-minute starts, then use a greedy weekly choice to minimize the highest accumulated burden, breaking ties by total burden and proximity to the original slot. Keep the original plan if it scores better. Show the trade-off transparently. Export individual events as one calendar file.
+[Open the live planner](https://rohitrks791.github.io/FairHour/) · [Run the tests](https://github.com/rohitrks791/FairHour/actions)
 
-## Run and share
-Open index.html in a modern browser, or serve this directory with python3 -m http.server 8765 --bind 127.0.0.1 and visit http://127.0.0.1:8765. No installation or account needed. For a public plan link, serve the three app files (index.html, engine.js, ui.js) on a public static host. A localhost link works only on your machine.
+When there is no shared working slot, who takes the early or late call? FairHour compares 2,304 possible four-week patterns, explains the impact for each person and exports a schedule a team can actually use.
 
-## Demo
-Select December 28, 2026, 17:00 UTC with San Francisco, London and Bengaluru. Compare fixed and proposed views. The worst cumulative shift drops from 24h to 12h. Export downloads whichever schedule is visible. Repeated city selections count as separate participants.
+## Run the case study
 
-## Constraints
-Each date tries to keep individual shifts within four hours where feasible. The planner tests alternating offsets of one hour if no individual total increases. This is a heuristic, not a proof of optimality. Times are evaluated at the start of each 30-minute meeting using browser zone data. Check local days, holidays and clock transitions before inviting anyone.
+1. Choose **Load interview demo**. This creates a separate local workspace starting Monday, 4 January 2027.
+2. In **Team**, check the working hours in San Francisco, London, Berlin and Bengaluru. In **Planner**, the original start is 22:30 IST. No 30-minute interval fits everyone.
+3. Compare the best fixed option to the suggested 19:30 / 21:30 IST rotation. Choose **Apply schedule**.
+4. Inspect **Analytics** and **Calendar**, export the four events, or restore the original. Change the date to 8 March 2027 to exercise the US daylight saving transition.
 
-## Verify
-Run node --test with Node 24. GitHub Actions runs this on pushes and pull requests.
-The default input and schedule dates use India Standard Time (UTC+05:30). Switch to UTC to see the same instant. The optimizer uses UTC calendar days.
-Original six commits: run `git clone FairHour-history.bundle original` and `git -C original log --oneline` to inspect the development history before the browser upload.
+| Four meetings | Original minutes outside work | Proposed |
+| --- | ---: | ---: |
+| San Francisco | 0 | 60 |
+| London | 0 | 0 |
+| Berlin | 120 | 0 |
+| Bengaluru | 120 | 60 |
+| Total | 240 | 120 |
+
+These are simulated person-minutes. A team lead should discuss the new early calls with San Francisco before adopting the proposal.
+
+## How it works
+
+- scheduler.js converts each real instant to local wall time using Intl and IANA zones. For each of four dates it precomputes 48 starts, using 15-minute segments to handle partial overlaps and date changes.
+- The search considers [A,B,A,B] for all pairs of starts. A=B includes a fixed start. Sort by total minutes on nonworking days, maximum individual minutes outside work, team minutes outside work, then gap and proximity tie-breakers. This is exact within that pattern family, not a global search over arbitrary schedules.
+- Fairness is 100 × (1 − worst individual outside minutes / meeting minutes per person), rounded. The score describes the result. Day-off protection has priority even if the score decreases.
+- workspace.js renders six views, manages local teams and anonymized URL fragments, and generates CSV, printable reports and calendar files. Map pins use approximate zone coordinates from the public-domain IANA zone.tab with illustrative city overrides in places.js. The world outline is schematic.
+- In this version the calendar is local. Apply changes only this browser. Google event links open individual drafts. Importing the ICS creates events and does not update or cancel existing invitations.
+- Snapshot links include working days, hours, zones and meeting details without member names. Anyone who receives the link can read that data. Browser storage is local and not encrypted. Avoid confidential data.
+- One daytime interval per person, 20 people per team, four weekly meetings, IST or UTC reference, no busy-calendar ingestion, holidays or overnight shifts. Reports extrapolate the sample rather than forecasting future clock changes.
+
+## Develop
+
+Open index.html in a modern browser or serve with python3 -m http.server 8765 --bind 127.0.0.1 then open http://127.0.0.1:8765/. No build or API key required. Publish index.html, workspace.css, workspace.js, places.js, scheduler.js and fairhour.png together.
+
+Run node --test on Node 24. GitHub Actions checks pushes and pull requests. scheduler.test.js covers the current app. engine.js, engine.test.js and ui.js are retained as the first prototype and are not loaded by the workspace. That prototype measured distance to working hours, a different metric.
+
+## Provenance
+
+FairHour-history.bundle preserves the six initial development commits before the first browser upload. Run git clone FairHour-history.bundle original to inspect them. The public branch records browser releases and the CI configuration. FairHour-v2.bundle preserves the workspace development history through the v2 documentation commit. Run git clone FairHour-v2.bundle workspace-history to inspect it.
