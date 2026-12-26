@@ -36,8 +36,39 @@ dialog{border:none;background:var(--card);color:var(--ink);width:min(520px,95vw)
 #availability label{display:block;max-width:240px;margin:16px 0}
 @media(max-width:600px){.steps button{flex-direction:column;gap:5px;font-size:12px}.steps{gap:5px}}
 @media print{.steps{display:none}}
-.actions{flex-wrap:wrap;justify-content:flex-end}
+
 #authForm label{display:grid;gap:5px;margin:14px 0}
 #authError{color:var(--orange)}
 #googleLogin:not(:empty){margin-top:16px}
-@media(max-width:800px){main header{height:auto;flex-wrap:wrap;gap:8px}.actions{justify-content:flex-start}}
+/* Keep workspace storage actions together and leave Calendar in navigation. */
+main header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
+#crumb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:12px}
+.actions button{height:40px;min-height:40px;white-space:nowrap}
+.actions [data-do="page:4"]{display:none}
+.actions [data-do="theme"]{width:40px;padding:0;font-size:19px;background:transparent;border-color:transparent;color:var(--dim)}
+.actions [data-do="theme"]:hover{background:var(--soft);color:var(--mint)}
+#accountMenu{margin-left:6px;padding-inline:20px}
+.bottom{gap:10px;border-top:1px solid #294153;padding-top:18px}
+#guestBackup{background:transparent;color:#c3d8e3;border-color:transparent}
+#guestBackup:hover{background:#183348;color:white}
+#accountSave{background:#087764;border-color:#128975}
+#accountSave:disabled{background:#183348;color:#acc4cf;border-color:#315063;cursor:default}
+@media(max-width:850px){
+ .bottom{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;padding-top:10px}
+ .bottom button{min-height:36px;white-space:nowrap}
+ #storage{grid-column:-2/-1;text-align:right;line-height:1.35}
+}
+@media(max-width:650px){
+ main header{display:flex;justify-content:flex-end}
+ .actions{width:100%;gap:10px}
+ .actions [data-do="theme"]{margin-right:auto}
+ #accountMenu{margin:0;padding-inline:14px}
+}
+@media(max-width:440px){
+ .bottom{grid-template-columns:1fr 1fr;gap:4px 10px}
+ #storage{grid-column:1/-1;text-align:center;font-size:11px}
+ .actions{gap:6px}
+ .actions button,#accountMenu{font-size:13px;padding-inline:10px}
+}
+@media print{main header,.bottom{display:none!important}}

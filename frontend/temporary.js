@@ -66,10 +66,11 @@ async function serverSchedule(team){
 function cloudTeams(){
  let credentials=JSON.parse(sessionStorage.getItem('fhCloud')||'null')
  const button=document.createElement('button')
- button.textContent='Cloud backup'
- document.querySelector('.actions').prepend(button)
+ button.textContent='Guest backup'
+ button.id='guestBackup'
+ $('storage').before(button)
  button.onclick=()=>{
-  modal.innerHTML='<h2>Cloud backup</h2><p>Save all team names, members, hours and plans. Changes stay local until you save again. Anyone with your private key can read, change or delete the backup.</p>'+
+  modal.innerHTML='<h2>Guest backup</h2><p>This backup is separate from your account. It includes all guest teams, names, hours and plans. Changes stay local until you save again. Anyone with your private key can read, change or delete the backup.</p>'+
    '<label>Private key<input id="cloudKey" type="password" autocomplete="off" placeholder="Paste a key to restore"></label><p id="cloudStatus" role="status"></p><div class="flex"><button id="cloudSave" class="primary"></button><button id="cloudRestore">Restore</button><button id="cloudReveal">Show key</button><button id="cloudDelete">Delete backup</button><button data-do="close">Close</button></div>'
   const input=$('cloudKey'),status=$('cloudStatus')
   function update(){
@@ -148,7 +149,8 @@ function accountsUI(){
  const u=window.fhUser||{}
  const actions=document.querySelector('.actions')
  const button=document.createElement('button')
- actions.prepend(button)
+ button.id='accountMenu'
+ actions.append(button)
  if(!u.label){
   cloudTeams()
   button.textContent=u.offline?'Retry login':'Sign in'
@@ -160,7 +162,7 @@ function accountsUI(){
  const saveButton=document.createElement('button')
  saveButton.id='accountSave'
  saveButton.textContent='Save teams'
- actions.prepend(saveButton)
+ $('storage').before(saveButton)
  saveButton.onclick=async()=>{
   const snapshot=JSON.stringify(db)
   const body=JSON.parse(snapshot)
