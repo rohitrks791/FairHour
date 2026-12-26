@@ -26,3 +26,13 @@ dialog{border:none;background:var(--card);color:var(--ink);width:min(520px,95vw)
 #briefText{width:100%;height:35vh;resize:vertical;font:14px/1.6 system-ui;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:12px;margin-bottom:12px;border-radius:10px}
 @media(max-width:560px){.period{padding:12px}.periods{width:100%}.periods button{flex:1;font-size:12px;padding:0 3px}}
 @media print{.periods{display:none}}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 16px}
+.steps button{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 4px}
+.steps span{background:var(--soft);color:var(--mint);border-radius:50%;width:25px;line-height:25px;font-weight:700}
+.steps [aria-current]{border-color:var(--mint);color:var(--mint)}
+.decision{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:18px;padding:18px 0 4px;border-top:1px solid var(--line)}
+.decision h2{font-size:clamp(20px,2vw,26px);margin-top:6px}
+.decision p{margin-bottom:0}.decision small{width:100%}
+#availability label{display:block;max-width:240px;margin:16px 0}
+@media(max-width:600px){.steps button{flex-direction:column;gap:5px;font-size:12px}.steps{gap:5px}}
+@media print{.steps{display:none}}

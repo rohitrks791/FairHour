@@ -66,7 +66,7 @@ function render(){
  tick();save()
 }
 const oldNew=()=>tag(c.applied?'Applied locally':'Preview')
-function applyButton(){return btn('apply',c.applied?'Restore original':'Apply schedule','primary')}
+function applyButton(){return btn('apply',c.applied?'Restore original':'Apply schedule',c.applied?'':'primary')}
 function bars(){
  const max=c.period*c.duration
  return '<div class="split"><h2>After-hours load</h2>'+oldNew()+'</div><p><span class="bad">● Original</span> &nbsp; <span class="good">● '+(c.applied?'Applied':'Proposed')+'</span> · '+c.period+' calls</p>'+c.people.map((p,i)=>{
@@ -89,7 +89,7 @@ function metrics(){
 }
 function summary(){
  const delta=r.fixed.outside-view.outside
- return '<div class="notice">'+(delta>0?'Save '+hm(delta)+' of after-hours time':delta<0?'Add '+hm(-delta)+' of after-hours time':'Same team total')+' over '+c.period+' calls. '+(view.worst<r.fixed.worst?'The largest individual load falls from '+hm(r.fixed.worst)+' to '+hm(view.worst)+'.':'Highest individual load: '+hm(view.worst)+'.')+(view.off?' Includes '+hm(view.off)+' on days off.':'')+'</div>'+impact()
+ return '<div class="notice">'+(delta>0?'Save '+hm(delta)+' of after-hours time':delta<0?'Add '+hm(-delta)+' of after-hours time':'Same team total')+' over '+c.period+' calls. '+(view.worst<r.fixed.worst?'The most time any one person spends outside working hours drops from '+hm(r.fixed.worst)+' to '+hm(view.worst)+'.':'Most outside work for one person: '+hm(view.worst)+'.')+(view.off?' Includes '+hm(view.off)+' on days off.':'')+'</div>'+impact()
 }
 function meetings(plan,links=false){
  return table(['Date · '+tz(),...c.people.map(p=>esc(p.name)+'<br>'+city(p.zone)),...(links?['Add event']:[])],plan.events.map(e=>[date(e.t)+' · '+time(e.t),...c.people.map((p,i)=>'<span class="'+(e.stats[i].outside?'bad':'good')+'">'+fmt(e.t,p.zone,{weekday:'short',hour:'2-digit',minute:'2-digit'})+(e.stats[i].off?' · Off':e.stats[i].outside?' · '+hm(e.stats[i].outside):'')+'</span>'),...(links?['<a target="_blank" rel="noopener" href="'+S.google(e.t,c.duration)+'">Google ↗</a>']:[])]))
@@ -117,23 +117,39 @@ function brief(){
  modal.innerHTML='<h2>Team summary</h2><p>Includes member names and local times. Copy to share with your team. No invitations are sent.</p><textarea readonly id="briefText" aria-label="Team summary"></textarea><div class="flex">'+btn('close','Close')+btn('copyBrief','Copy summary','primary')+'</div>'
  $('briefText').value=lines.join('\n');modal.showModal()
 }
+function steps(){
+ return '<div class="steps">'+[[1,'Set up team'],[2,'Plan meeting'],[4,'View calendar']].map(([page,label],i)=>'<button data-do="page:'+page+'" '+(which===page?'aria-current="step"':'')+'><span>'+(i+1)+'</span>'+label+'</button>').join('')+'</div>'
+}
+function explain(){
+ const [a,b]=view.slots
+ const same=view.slots.every(x=>x===c.slot)
+ const msg=same?'Keep your current meeting time':a===b?'Meet at '+clock(a*30)+' '+tz()+' every week':'Alternate '+clock(a*30)+' and '+clock(b*30)+' '+tz()
+ const sub=same?'This option matches your original schedule.':a===b?'Use this time for all '+c.period+' meetings.':'Start at '+clock(a*30)+' in week 1 and '+clock(b*30)+' in week 2.'+(c.period>2?' Repeat every two weeks.':'')
+ return '<div class="decision"><div>'+oldNew()+'<h2>'+msg+'</h2><p>'+sub+'</p></div><div class="flex">'+applyButton()+(c.applied?btn('page:4','View calendar →','primary'):'')+'</div><small>'+(c.applied?'Your calendar shows this plan. Nobody has been emailed.':'Apply to update this workspace’s calendar. No invites will be sent.')+'</small></div>'
+}
 function dashboard(){
- return intro('Team overview',c.people.length+' people · '+c.duration+' minutes weekly · Original start '+clock(c.slot*30)+' '+tz(),btn('page:2','Edit meeting')+applyButton())+periodPicker()+metrics()+'<div class="grid">'+map()+'<section>'+bars()+'</section></div><section><div class="split"><h2>'+(c.applied?'Applied schedule':'Proposed schedule')+'</h2>'+'<div class="flex">'+btn('brief','Team summary')+btn('page:3','View breakdown →')+'</div>'+'</div>'+summary()+meetings(view)+'<small>Orange times show minutes outside working hours. The calendar uses the original schedule until you apply a plan.</small></section>'
+ return intro('Find a time that works for your team','Compare everyone’s working hours and share early or late calls.',btn('new','+ New team'))+
+ steps()+periodPicker()+
+ '<section><div class="split"><div><h2>Current meeting · '+clock(c.slot*30)+' '+tz()+'</h2><small>'+c.people.length+' team members · '+c.duration+' min every '+fmt(r.fixed.events[0].t,base,{weekday:'long'})+'</small></div>'+btn('page:2','Edit meeting')+'</div>'+explain()+summary()+
+ '<div class="split"><h3>When will everyone join?</h3>'+btn('brief','Team summary')+'</div>'+meetings(view)+'<small>Orange means part or all of the meeting falls outside working hours.</small></section>'+
+ '<div class="grid">'+map()+'<section>'+bars()+btn('page:3','Full report →')+'</section></div>'
 }
 function team(){
- return intro('Team availability','Set local hours and working days. Times follow each location’s clock.',btn('new','New team')+btn('editTeam','Manage team')+btn('member','+ Add member','primary'))+'<section>'+table(['Member','Local time','Hours','Working days',''],c.people.map((p,i)=>[person(p),'<span data-clock="'+p.zone+'"></span>',range(p),p.days.map(d=>weekdays[d]).join(' '),btn('member:'+i,'Edit')]))+'<p>Changing team settings resets the proposed schedule. Each workspace supports up to 20 people.</p></section>'+btn('page:2','Find a meeting →','primary')
+ return intro('Team availability','Set local hours and working days. Times follow each location’s clock.',btn('new','New team')+btn('editTeam','Manage team')+btn('member','+ Add member','primary'))+steps()+'<section>'+table(['Member','Local time','Hours','Working days',''],c.people.map((p,i)=>[person(p),'<span data-clock="'+p.zone+'"></span>',range(p),p.days.map(d=>weekdays[d]).join(' '),btn('member:'+i,'Edit')]))+'<p>Changing team settings resets the proposed schedule. Each workspace supports up to 20 people.</p></section>'+btn('page:2','Find a meeting →','primary')
 }
+let expanded=false
 function planner(){
+ expanded=$('availability')?.open??false
  const times=Array.from({length:48},(_,i)=>[i,clock(i*30)])
  const day=r.weeks[week]
  const dst=c.people.filter(p=>new Set(r.fixed.events.map(e=>time(e.t,p.zone))).size>1)
- return intro('Meeting planner','Compare the same weekly slot with alternating starts across '+c.period+' weeks.',btn('page:1','Edit team'))+periodPicker()+
- '<section><div class="hostline">'+sel('host','Meeting organizer',[[-1,'No organizer selected'],...c.people.map((p,i)=>[i,p.name+' · '+city(p.zone)])],c.host)+(c.host<0?'<small>Choose who runs the meeting to see their local schedule.</small>':'<label><input type="checkbox" id="protect" '+(c.protect?'checked':'')+'> Prioritize organizer’s working hours after days off</label>')+'</div><h2>Original meeting</h2><div class="fields"><label>First date<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="'+c.date+'"></label>'+sel('offset','Time zone',[[330,'IST (India)'],[0,'UTC']],c.offset)+sel('slot','Start time',times,c.slot)+sel('duration','Duration',[15,30,45,60,90].map(n=>[n,n+' min']),c.duration)+sel('week','Inspect week',r.fixed.events.map((e,i)=>[i,'W'+(i+1)+' · '+date(e.t)]),week)+'</div>'+
+ return intro('Meeting planner','Enter your usual meeting time. Suggestions update automatically for '+c.period+' weeks.',btn('page:1','Edit team'))+steps()+periodPicker()+
+ '<section><div class="hostline">'+sel('host','Meeting organizer',[[-1,'No organizer selected'],...c.people.map((p,i)=>[i,p.name+' · '+city(p.zone)])],c.host)+(c.host<0?'<small>Choose who runs the meeting to see their local schedule.</small>':'<label><input type="checkbox" id="protect" '+(c.protect?'checked':'')+'> Prioritize organizer’s working hours after days off</label>')+'</div><h2>Your usual meeting</h2><div class="fields"><label>First date<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="'+c.date+'"></label>'+sel('offset','Time zone',[[330,'IST (India)'],[0,'UTC']],c.offset)+sel('slot','Start time',times,c.slot)+sel('duration','Duration',[15,30,45,60,90].map(n=>[n,n+' min']),c.duration)+'</div><details id="availability" '+(expanded?'open':'')+'><summary>See everyone’s availability</summary>'+sel('week','Choose a week',r.fixed.events.map((e,i)=>[i,'W'+(i+1)+' · '+date(e.t)]),week)+
  '<div class="split"><h3>Availability · '+tz()+'</h3><small>Click a block to change the original start</small></div><div class="scroll"><div class="heat"><span></span>'+Array.from({length:12},(_,i)=>'<span style="grid-column:span 4">'+clock(i*120)+'</span>').join('')+'</div>'+c.people.map((p,i)=>'<div class="heat"><span>'+esc(p.name)+'</span>'+day.map(e=>{
  const a=e.stats[i],label=esc(p.name)+' · '+time(e.t)+' '+tz()+' / '+time(e.t,p.zone)+' local · '+a.outside+' min outside'
  return '<button title="'+label+'" aria-label="'+label+'" data-do="slot:'+e.i+'" class="'+(a.off?'off':a.outside?'':'available')+(c.slot===e.i?' selected':'')+'"></button>'
- }).join('')+'</div>').join('')+'</div><p>Green fits the whole meeting. Peach runs outside hours. Grey touches a day off.</p>'+tag(day.filter(e=>e.stats.every(x=>!x.outside)).length+' shared slots this week')+(dst.length?'<div class="notice">Clock change during this series for '+dst.map(p=>esc(p.name)).join(', ')+'. Check the local times below.</div>':'')+'</section>'+
- '<div class="cards">'+r.choices.map((o,i)=>'<article class="choice '+(i===c.index?'chosen':'')+'">'+tag(i===0?'Recommended':o===r.steady?'Best fixed time':'Alternative')+'<h2>'+[...new Set(o.slots)].map(n=>clock(n*30)).join(' / ')+' '+tz()+'</h2><p>'+hm(o.outside)+' outside hours<br>'+hm(o.worst)+' highest individual load<br>'+hm(o.off)+' on days off</p>'+btn('choice:'+i,i===c.index?'Selected ✓':'Compare',i===c.index?'primary':'')+'</article>').join('')+'</div><section><div class="split"><h2>Review the change</h2>'+applyButton()+'</div>'+summary()+meetings(view)+'<details><summary>Original schedule</summary>'+meetings(r.fixed)+'</details></section>'
+ }).join('')+'</div>').join('')+'</div><p>Green fits the whole meeting. Peach runs outside hours. Grey touches a day off.</p>'+tag(day.filter(e=>e.stats.every(x=>!x.outside)).length+' shared slots this week')+'</details>'+(dst.length?'<div class="notice">Clock change during this series for '+dst.map(p=>esc(p.name)).join(', ')+'. Check the local times below.</div>':'')+'</section>'+
+ '<section>'+explain()+summary()+meetings(view)+'<details><summary>Compare with original times</summary>'+meetings(r.fixed)+'</details></section><h2>Other scheduling options</h2><p>Choose a time to preview it above.</p><div class="cards">'+r.choices.map((o,i)=>'<article class="choice '+(i===c.index?'chosen':'')+'">'+tag(i===0?'Recommended':o===r.steady?'Best fixed time':'Alternative')+'<h2>'+[...new Set(o.slots)].map(n=>clock(n*30)).join(' / ')+' '+tz()+'</h2><p>'+hm(o.outside)+' outside hours<br>'+hm(o.worst)+' most for one person<br>'+hm(o.off)+' on days off</p>'+btn('choice:'+i,i===c.index?'Selected ✓':'Preview this plan',i===c.index?'primary':'')+'</article>').join('')+'</div>'
 }
 function weeklyBreakdown(){
  const total=e=>e.stats.reduce((sum,s)=>sum+s.outside,0)
@@ -158,7 +174,7 @@ function calendarPage(){
  const e=actual.events.find(e=>new Date(e.t+c.offset*60000).toISOString().slice(0,10)===new Date(+d+i*S.day).toISOString().slice(0,10))
  return '<div class="cell '+(e?'meet':'')+'">'+(i+1)+(e?'<br><b>'+time(e.t)+'</b>':'')+'</div>'
  }).join('')
- return intro('Team calendar',(c.applied?'Applied schedule':'Original schedule')+' · '+tz()+' · '+c.duration+' min · '+c.period+' weeks',applyButton())+'<section><div class="split"><h2>'+fmt(d,'UTC',{month:'long',year:'numeric'})+'</h2><div class="flex">'+(mode==='month'?btn('previous','‹ Prev')+btn('next','Next ›'):'')+btn('mode',mode==='month'?'Weekly list':'Month grid')+'</div></div>'+(mode==='month'?'<div class="scroll"><div class="month">'+weekdays.map(w=>'<b>'+w+'</b>').join('')+'<div></div>'.repeat(d.getUTCDay())+cells+'</div></div>':'<p>All '+c.period+' weekly calls are listed below.</p>')+'</section><section><div class="split"><h2>'+c.period+' weekly calls</h2>'+btn('export','Export .ics','primary')+'</div>'+meetings(actual,true)+'<p>Use Google links for individual events or import the calendar file into Outlook, Apple Calendar or Google Calendar. Applying a plan changes this workspace only. No invitations are sent.</p></section>'
+ return intro('Team calendar',(c.applied?'Applied schedule':'Original schedule')+' · '+tz()+' · '+c.duration+' min · '+c.period+' weeks',btn('page:2','Edit meeting'))+steps()+'<div class="notice">'+(c.applied?'Your chosen times are shown below.':'Showing your original times. Open Planner and apply a suggestion to change them.')+'</div><section><div class="split"><h2>'+fmt(d,'UTC',{month:'long',year:'numeric'})+'</h2><div class="flex">'+(mode==='month'?btn('previous','‹ Prev')+btn('next','Next ›'):'')+btn('mode',mode==='month'?'Weekly list':'Month grid')+'</div></div>'+(mode==='month'?'<div class="scroll"><div class="month">'+weekdays.map(w=>'<b>'+w+'</b>').join('')+'<div></div>'.repeat(d.getUTCDay())+cells+'</div></div>':'<p>All '+c.period+' weekly calls are listed below.</p>')+'</section><section><div class="split"><h2>'+c.period+' weekly calls</h2>'+btn('export','Download calendar (.ics)','primary')+'</div>'+meetings(actual,true)+'<p>Use Google links for individual events or import the calendar file into Outlook, Apple Calendar or Google Calendar. Applying a plan changes this workspace only. No invitations are sent.</p></section>'
 }
 const modal=$('modal')
 function dialog(title,html,submit,extra=''){
@@ -200,7 +216,7 @@ document.addEventListener('click',async e=>{
  case 'brief':brief();break
  case 'copyBrief':try{await navigator.clipboard.writeText($('briefText').value);modal.close();toast('Copied for your team')}catch{$('briefText').select();el.textContent='Press ⌘C or Ctrl+C'}break
  case 'slot':c.slot=i;c.index=0;c.applied=false;render();break
- case 'choice':if(c.index!==i){c.index=i;c.applied=false;render()}break
+ case 'choice':if(c.index!==i){c.index=i;c.applied=false;render();document.querySelector('.decision')?.scrollIntoView({block:'center'})}break
  case 'export':download(S.ics(c.applied?view:r.fixed,c.duration),'FairHour-'+(c.applied?'applied':'original')+'.ics','text/calendar');toast(c.applied?'Exported applied schedule':'Exported original schedule');break
  case 'share':share();break
  case 'copy':try{await navigator.clipboard.writeText($('url').value);modal.close();toast('Snapshot link copied')}catch{$('url').select();el.textContent='Press ⌘C or Ctrl+C'}break
