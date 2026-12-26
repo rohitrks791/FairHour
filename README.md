@@ -6,7 +6,7 @@ When there is no shared working slot, who takes the early or late call? FairHour
 
 ## Run the case study
 
-1. Choose **Load interview demo**. This creates a separate local workspace starting Monday, 4 January 2027.
+1. Select **Product team · Sample** and set Planner to Monday, 4 January 2027 at 22:30 IST for 30 minutes. Use **New team** to build your own roster.
 2. In **Team**, check the working hours in San Francisco, London, Berlin and Bengaluru. In **Planner**, the original start is 22:30 IST. No 30-minute interval fits everyone.
 3. Compare the best fixed option to the suggested 19:30 / 21:30 IST rotation. Choose **Apply schedule**.
 4. Inspect **Analytics** and **Calendar**, export the four events, or restore the original. Change the date to 8 March 2027 to exercise the US daylight saving transition.
