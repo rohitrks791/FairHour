@@ -39,6 +39,10 @@ async function bootPlanner(){
   document.body.append(main)
   return
  }
+ if(!hash.startsWith('#plan=')&&!hash.startsWith('#s=')){
+  try{window.fhUser=await apiAccount('account')}
+  catch{window.fhUser={offline:true}}
+ }
  const script=document.createElement('script')
  script.src='/workspace.js'
  script.onload=()=>history.replaceState(null,'',location.pathname+hash)
@@ -123,5 +127,103 @@ function cloudTeams(){
   $('cloudRestore').onclick=()=>run('GET')
   $('cloudDelete').onclick=()=>run('DELETE')
   modal.showModal()
+ }
+}
+
+async function apiAccount(path,method='GET',body){
+ const res=await fetch('/api/'+path,{method,cache:'no-store',signal:AbortSignal.timeout(20000),
+  headers:{'Content-Type':'application/json','X-FairHour':'1','X-Account':window.fhUser?.identity||''},
+  body:body?JSON.stringify(body):undefined})
+ const data=await res.json()
+ if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Check your details and try again.')
+ return data
+}
+let savedCopy
+function accountStatus(){
+ const changed=!window.fhUser.version||savedCopy!==JSON.stringify(db)
+ $('storage').textContent=changed?'Not saved to account':'Saved to account'
+ $('accountSave').disabled=!changed
+}
+function accountsUI(){
+ const u=window.fhUser||{}
+ const actions=document.querySelector('.actions')
+ const button=document.createElement('button')
+ actions.prepend(button)
+ if(!u.label){
+  cloudTeams()
+  button.textContent=u.offline?'Retry login':'Sign in'
+  button.className='primary'
+  button.onclick=()=>u.offline?location.reload():loginForm(false)
+  return
+ }
+ savedCopy=JSON.stringify(db)
+ const saveButton=document.createElement('button')
+ saveButton.id='accountSave'
+ saveButton.textContent='Save teams'
+ actions.prepend(saveButton)
+ saveButton.onclick=async()=>{
+  const snapshot=JSON.stringify(db)
+  const body=JSON.parse(snapshot)
+  body.teams.forEach(t=>{t.period=S.period(t.period);t.host??=-1;t.protect=!!t.protect})
+  saveButton.disabled=true
+  try{
+   const result=await apiAccount('account?version='+u.version,'PUT',body)
+   u.version=result.version
+   savedCopy=snapshot
+   toast('Teams saved to your account')
+  }catch(e){toast(e.message)}
+  finally{accountStatus()}
+ }
+ button.textContent='My account'
+ button.onclick=()=>{
+  modal.innerHTML='<h2>My account</h2><p>Signed in as <b>'+esc(u.label)+'</b></p><p>Save teams before leaving to access them on another device. Guest backups are separate.</p><div class="flex"><button data-do="close">Close</button><button id="signOut">Sign out</button></div>'
+  $('signOut').onclick=async()=>{
+   if(savedCopy!==JSON.stringify(db)&&!confirm('Discard unsaved changes and sign out?'))return
+   try{
+    await apiAccount('logout','POST')
+    savedCopy=JSON.stringify(db)
+    location.reload()
+   }catch(e){toast(e.message)}
+  }
+  modal.showModal()
+ }
+ window.addEventListener('beforeunload',e=>{
+  if(savedCopy!==JSON.stringify(db)){e.preventDefault();e.returnValue=''}
+ })
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+}
+function loginForm(create){
+ const u=window.fhUser
+ const title=create?'Create account':'Sign in'
+ modal.innerHTML='<form id="authForm"><h2>'+title+'</h2><p>Access your saved teams on any device. Guest teams stay separate.</p><label>Username<input id="userName" autocomplete="username" pattern="[A-Za-z0-9_]{3,32}" title="3–32 letters, digits or underscores" maxlength="32" required></label><label>Password<input type="password" id="pass" autocomplete="'+(create?'new':'current')+'-password" minlength="15" maxlength="128" required></label>'+
+ (create?'<small>Use 15–128 characters. Store your password safely. Password recovery is not available yet.</small>':'')+
+ '<p id="authError" role="alert"></p><div class="flex"><button class="primary" id="authSubmit">'+title+'</button><button type="button" id="swapAuth">'+(create?'Sign in':'Create account')+'</button></div></form><div id="googleLogin"></div><p><button data-do="close">Continue as guest</button></p>'
+ if(!modal.open)modal.showModal()
+ $('swapAuth').onclick=()=>loginForm(!create)
+ async function submit(path,body){
+  $('authSubmit').disabled=true
+  try{
+   await apiAccount(path,'POST',body)
+   sessionStorage.removeItem('fhCloud')
+   location.reload()
+  }catch(e){$('authError').textContent=e.message;$('authSubmit').disabled=false}
+ }
+ $('authForm').onsubmit=e=>{
+  e.preventDefault()
+  submit(create?'auth/signup':'auth/login',{username:$('userName').value,password:$('pass').value})
+ }
+ if(u.google){
+  const mount=()=>{
+   if(!$('googleLogin'))return
+   google.accounts.id.initialize({client_id:u.google,callback:r=>submit('google',{credential:r.credential})})
+   google.accounts.id.renderButton($('googleLogin'),{theme:'outline',size:'large'})
+  }
+  if(window.google?.accounts)mount()
+  else{
+   const script=document.createElement('script')
+   script.src='https://accounts.google.com/gsi/client'
+   script.onload=mount
+   document.head.append(script)
+  }
  }
 }

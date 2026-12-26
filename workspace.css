@@ -36,3 +36,8 @@ dialog{border:none;background:var(--card);color:var(--ink);width:min(520px,95vw)
 #availability label{display:block;max-width:240px;margin:16px 0}
 @media(max-width:600px){.steps button{flex-direction:column;gap:5px;font-size:12px}.steps{gap:5px}}
 @media print{.steps{display:none}}
+.actions{flex-wrap:wrap;justify-content:flex-end}
+#authForm label{display:grid;gap:5px;margin:14px 0}
+#authError{color:var(--orange)}
+#googleLogin:not(:empty){margin-top:16px}
+@media(max-width:800px){main header{height:auto;flex-wrap:wrap;gap:8px}.actions{justify-content:flex-start}}

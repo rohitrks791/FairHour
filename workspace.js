@@ -10,7 +10,7 @@ const icons=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M15 21v-2a6 6
 const valid=c=>c&&typeof c.name==='string'&&c.name.length<=40&&[0,330].includes(c.offset)&&Number.isInteger(c.slot)&&c.slot>=0&&c.slot<48&&[15,30,45,60,90].includes(c.duration)&&/^20\d\d-\d\d-\d\d$/.test(c.date)&&Number.isFinite(Date.parse(c.date))&&Array.isArray(c.people)&&c.people.length>0&&c.people.length<=20&&c.people.every(p=>typeof p.name==='string'&&p.name.length<=40&&zones.includes(p.zone)&&[p.start,p.end].every(n=>Number.isInteger(n)&&n>=0&&n<=1440)&&p.start<p.end&&Array.isArray(p.days)&&p.days.length&&p.days.every(n=>Number.isInteger(n)&&n>=0&&n<=6))
 let db={teams:[starter()],active:0},shared=false,which=0,week=0,month=0,mode='month',memo='',analysis,notice='',timer
 try{
- const old=JSON.parse(localStorage.getItem('fairhour2'))
+ const old=window.fhUser?.label ? window.fhUser.data : JSON.parse(localStorage.getItem('fairhour2'))
  if(old?.teams.every(valid)&&old.teams[old.active])db=old
  document.body.classList.toggle('dark',!!db.dark)
 }catch{}
@@ -31,6 +31,7 @@ readShare()
 let c=db.teams[db.active],r,view,base
 function save(){
  if(shared){$('storage').textContent='Temporary shared view';return}
+ if(window.fhUser?.label){accountStatus();return}
  try{localStorage.setItem('fairhour2',JSON.stringify(db))}catch{$('storage').textContent='Session only'}
 }
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3500)}
@@ -282,6 +283,6 @@ document.addEventListener('change',e=>{
  }else c[id]=+value
  reset()
 })
-if(!shared && typeof cloudTeams==='function')cloudTeams()
+if(!shared && typeof accountsUI==='function')accountsUI()
 render();setInterval(tick,30000);if(notice)toast(notice)
 

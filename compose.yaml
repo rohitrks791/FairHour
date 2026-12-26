@@ -23,6 +23,7 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db/postgres
       REDIS_URL: redis://cache:6379
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     ports: ["127.0.0.1:8766:8000"]
     depends_on:
       db:

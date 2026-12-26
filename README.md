@@ -66,3 +66,9 @@ Open http://127.0.0.1:8766/ for FastAPI or /docs for the API. The Docker volume 
 FastAPI runs scoring.py with the same ranking rules as scheduler.js. Each schedule sends dates, zones and availability without names. Redis caches results for 15 minutes. Cache failures bypass Redis. Browser scoring remains available on API failure and on GitHub Pages. Short links store unnamed snapshots for up to 24 hours and can disappear earlier if Redis resets.
 
 Cloud backup explicitly saves all teams, including names, in PostgreSQL. Edits stay local until saved again. Store the private key in a password manager. Anyone holding the key can read, replace or delete the backup. The server stores only its hash. Restore replaces local teams. Concurrent changes require restoring before another update. There is no key recovery or automatic sync. This portfolio app has no organization accounts or abuse controls. Use sample data for public evaluations.
+
+## Accounts
+
+FastAPI supports username and password accounts. Use Sign in → Create account and save a 15–128 character password in a password manager. No password recovery yet. Use Save teams to persist edits. Guest storage and legacy backup keys are separate. Passwords use Argon2id. Redis stores session references for up to seven days and can evict sessions earlier. Set COOKIE_SECURE=1 behind HTTPS outside Render. Run node auth-check.cjs against local Docker with synthetic accounts.
+
+Google Identity Services is optional. Configure a Web OAuth client for the deployed origin and set GOOGLE_CLIENT_ID in the hosting environment. Do not publish a personal support email. The button stays hidden until configured. Accounts are keyed by Google subject and never merged by email.

@@ -203,3 +203,6 @@ def asset_file(asset: str):
     if asset not in {"scheduler.js","workspace.js","workspace.css","places.js","fairhour.png"}:
         raise HTTPException(404)
     return FileResponse(ROOT/asset)
+
+from accounts import install
+install(app, database, cache, Workspace)
