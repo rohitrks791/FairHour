@@ -30,3 +30,30 @@ test('best ranks no worse than original for every duration',()=>{
  assert.ok(S.compare(result.best.rank,result.fixed.rank)<=0)
  }
 })
+for(const period of [2,4,8,12])test(period+' weeks: scores, weekly cadence, repeated pair and exported events',()=>{
+ const {fixed,best,choices,weeks}=S.analyze({...config,period})
+ assert.equal(weeks.length,period)
+ assert.equal(fixed.outside,60*period)
+ assert.equal(best.outside,30*period)
+ assert.equal(best.score,50)
+ assert.equal(choices.length,3)
+ assert.equal(S.ics(best,30).match(/BEGIN:VEVENT/g).length,period)
+ for(let i=0;i<period;i++){
+  assert.equal(fixed.events[i].t,Date.parse('2027-01-04T17:00Z')+i*7*S.day)
+  assert.equal(best.slots[i],best.slots[i%2])
+ }
+})
+test('legacy links and invalid periods safely default to four weeks',()=>{
+ for(const n of [undefined,-1,3,999,'12'])assert.equal(S.period(n),4)
+})
+test('prioritizing a host can move the burden to someone else',()=>{
+ const {best}=S.analyze({...config,period:8,host:0,protect:true})
+ assert.equal(best.people[0].outside,0)
+ assert.ok(best.worst>120)
+})
+test('12 weeks across DST use the correct local clock each week',()=>{
+ const {fixed}=S.analyze({...config,period:12,date:'2027-02-15'})
+ assert.equal(S.wall(fixed.events[0].t,team[0].zone).n,540)
+ assert.equal(S.wall(fixed.events[11].t,team[0].zone).n,600)
+ assert.equal(fixed.people[1].outside,180)
+})

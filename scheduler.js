@@ -24,9 +24,13 @@ const Scheduler=(()=>{
   for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]-b[i]
   return 0
  }
+ const periods=[2,4,8,12]
+ const period=n=>periods.includes(n)?n:4
  function analyze(c){
+  const count=period(c.period)
+  const host=Number.isInteger(c.host)&&c.people[c.host]?c.host:-1
   const zero=Date.parse(c.date+'T00:00:00Z')-c.offset*min
-  const weeks=Array.from({length:4},(_,w)=>Array.from({length:48},(_,i)=>{
+  const weeks=Array.from({length:count},(_,w)=>Array.from({length:48},(_,i)=>{
    const t=zero+w*7*day+i*30*min
    return {t,i,stats:c.people.map(p=>measure(t,p,c.duration))}
   }))
@@ -38,11 +42,11 @@ const Scheduler=(()=>{
    })
    const max=k=>Math.max(...people.map(p=>p[k])),total=k=>sum(people.map(p=>p[k]))
    const outside=total('outside'),worst=max('outside'),off=total('off')
-   return {slots,events,people,outside,worst,off,score:Math.round(100*(1-worst/(4*c.duration))),
-    rank:[off,worst,outside,max('gap'),total('gap'),Math.max(...events.flatMap(e=>e.stats.map(s=>s.gap))),sum(slots.map(i=>Math.abs(i-c.slot)))]}
+   return {slots,events,people,outside,worst,off,score:Math.round(100*(1-worst/(count*c.duration))),
+    rank:[off,...(c.protect&&host>=0?[people[host].outside]:[]),worst,outside,max('gap'),total('gap'),Math.max(...events.flatMap(e=>e.stats.map(s=>s.gap))),sum(slots.map(i=>Math.abs(i-c.slot)))]}
   }
-  const fixed=evaluate(Array(4).fill(c.slot)),options=[]
-  for(let a=0;a<48;a++)for(let b=0;b<48;b++)options.push(evaluate([a,b,a,b]))
+  const fixed=evaluate(Array(count).fill(c.slot)),options=[]
+  for(let a=0;a<48;a++)for(let b=0;b<48;b++)options.push(evaluate(Array.from({length:count},(_,k)=>k%2?b:a)))
   options.sort((a,b)=>compare(a.rank,b.rank))
   const best=options[0],steady=options.find(o=>o.slots[0]===o.slots[1])
   const choices=[best]
@@ -58,6 +62,6 @@ const Scheduler=(()=>{
   return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FairHour//Planner 2//EN',...plan.events.flatMap(({t})=>['BEGIN:VEVENT','UID:'+t+'-'+duration+'@fairhour.local','DTSTAMP:'+stamp(now),'DTSTART:'+stamp(t),'DTEND:'+stamp(t+duration*min),'SUMMARY:Team sync','END:VEVENT']),'END:VCALENDAR',''].join('\r\n')
  }
  function google(t,duration){return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Team%20sync&dates='+stamp(t)+'/'+stamp(t+duration*min)}
- return {wall,measure,analyze,ics,google,compare,day}
+ return {period,periods,wall,measure,analyze,ics,google,compare,day}
 })()
 if(typeof module!=='undefined')module.exports=Scheduler

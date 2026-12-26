@@ -52,7 +52,11 @@ const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
 const range=p=>clock(p.start)+' – '+clock(p.end)
 function render(){
  c=db.teams[db.active];base=c.offset?'Asia/Kolkata':'UTC'
- const key=JSON.stringify([c.date,c.offset,c.slot,c.duration,c.people])
+ c.period=S.period(c.period)
+ if(!Number.isInteger(c.host)||!c.people[c.host])c.host=-1
+ c.protect=c.host>=0&&c.protect===true
+ if(week>=c.period)week=0
+ const key=JSON.stringify([c.period,c.host,c.protect,c.date,c.offset,c.slot,c.duration,c.people])
  if(key!==memo){analysis=S.analyze(c);memo=key}
  r=analysis;view=r.choices[c.index]||r.best
  $('teams').innerHTML=db.teams.map((x,i)=>'<option value="'+i+'" '+(i===db.active?'selected':'')+'>'+esc(x.name)+'</option>').join('')
@@ -64,8 +68,8 @@ function render(){
 const oldNew=()=>tag(c.applied?'Applied locally':'Preview')
 function applyButton(){return btn('apply',c.applied?'Restore original':'Apply schedule','primary')}
 function bars(){
- const max=4*c.duration
- return '<div class="split"><h2>After-hours load</h2>'+oldNew()+'</div><p><span class="bad">● Original</span> &nbsp; <span class="good">● '+(c.applied?'Applied':'Proposed')+'</span> · four calls</p>'+c.people.map((p,i)=>{
+ const max=c.period*c.duration
+ return '<div class="split"><h2>After-hours load</h2>'+oldNew()+'</div><p><span class="bad">● Original</span> &nbsp; <span class="good">● '+(c.applied?'Applied':'Proposed')+'</span> · '+c.period+' calls</p>'+c.people.map((p,i)=>{
  const a=r.fixed.people[i].outside,b=view.people[i].outside
  return '<div class="barline"><div class="split"><b>'+esc(p.name)+'</b><span>'+hm(a)+' → '+hm(b)+'</span></div>'+[a,b].map((v,j)=>'<div class="bar '+(j?'':'old')+'"><i style="width:'+v/max*100+'%"></i></div>').join('')+'</div>'
  }).join('')
@@ -85,13 +89,36 @@ function metrics(){
 }
 function summary(){
  const delta=r.fixed.outside-view.outside
- return '<div class="notice">'+(delta>0?'Save '+hm(delta)+' of after-hours time':delta<0?'Add '+hm(-delta)+' of after-hours time':'Same team total')+' over four calls. '+(view.worst<r.fixed.worst?'The largest individual load falls from '+hm(r.fixed.worst)+' to '+hm(view.worst)+'.':'Highest individual load: '+hm(view.worst)+'.')+(view.off?' Includes '+hm(view.off)+' on days off.':'')+'</div>'
+ return '<div class="notice">'+(delta>0?'Save '+hm(delta)+' of after-hours time':delta<0?'Add '+hm(-delta)+' of after-hours time':'Same team total')+' over '+c.period+' calls. '+(view.worst<r.fixed.worst?'The largest individual load falls from '+hm(r.fixed.worst)+' to '+hm(view.worst)+'.':'Highest individual load: '+hm(view.worst)+'.')+(view.off?' Includes '+hm(view.off)+' on days off.':'')+'</div>'+impact()
 }
 function meetings(plan,links=false){
  return table(['Date · '+tz(),...c.people.map(p=>esc(p.name)+'<br>'+city(p.zone)),...(links?['Add event']:[])],plan.events.map(e=>[date(e.t)+' · '+time(e.t),...c.people.map((p,i)=>'<span class="'+(e.stats[i].outside?'bad':'good')+'">'+fmt(e.t,p.zone,{weekday:'short',hour:'2-digit',minute:'2-digit'})+(e.stats[i].off?' · Off':e.stats[i].outside?' · '+hm(e.stats[i].outside):'')+'</span>'),...(links?['<a target="_blank" rel="noopener" href="'+S.google(e.t,c.duration)+'">Google ↗</a>']:[])]))
 }
+function periodPicker(){
+ const events=r.fixed.events
+ return '<section class="period"><div><b>Planning window</b><small>'+date(events[0].t)+' – '+fmt(events.at(-1).t,base,{day:'numeric',month:'short',year:'numeric'})+' · '+c.period+' weekly calls</small></div><div class="periods" role="group" aria-label="Planning window">'+S.periods.map(n=>'<button aria-pressed="'+(n===c.period)+'" data-do="period:'+n+'">'+n+' weeks</button>').join('')+'</div></section>'
+}
+function impact(){
+ const host=c.people[c.host]
+ const more=c.people.flatMap((p,i)=>{
+  const extra=view.people[i].outside-r.fixed.people[i].outside
+  return extra>0?[esc(p.name)+' (+'+hm(extra)+')']:[]
+ })
+ return '<div class="impact">'+(host?'<p><b>Organizer · '+esc(host.name)+'</b> in '+city(host.zone)+' · '+[...new Set(view.events.map(e=>time(e.t,host.zone)))].join(' / ')+' local time · '+hm(view.people[c.host].outside)+' outside hours</p>':'')+
+ (more.length?'<p class="bad"><b>Check with these teammates first</b> · '+more.join(', ')+'</p>':'<p class="good">Nobody takes on more time outside working hours.</p>')+'</div>'
+}
+function brief(){
+ const host=c.people[c.host]
+ const lines=[c.name+' | '+(c.applied?'Applied':'Proposed')+' schedule',c.period+' weekly calls, '+c.duration+' min each.'+(host?' Organizer: '+host.name+'.':''),'Team time outside work: '+hm(r.fixed.outside)+' → '+hm(view.outside)+'.','']
+ view.events.forEach((e,i)=>lines.push('Week '+(i+1)+' · '+date(e.t)+' '+time(e.t)+' '+tz()+' | '+c.people.map(p=>p.name+' '+fmt(e.t,p.zone,{weekday:'short',hour:'2-digit',minute:'2-digit'})).join(' · ')))
+ lines.push('','Outside working hours (original → new)')
+ c.people.forEach((p,i)=>lines.push(p.name+': '+hm(r.fixed.people[i].outside)+' → '+hm(view.people[i].outside)))
+ lines.push('Please flag any conflicts before we send invitations.')
+ modal.innerHTML='<h2>Team summary</h2><p>Includes member names and local times. Copy to share with your team. No invitations are sent.</p><textarea readonly id="briefText" aria-label="Team summary"></textarea><div class="flex">'+btn('close','Close')+btn('copyBrief','Copy summary','primary')+'</div>'
+ $('briefText').value=lines.join('\n');modal.showModal()
+}
 function dashboard(){
- return intro('Team overview',c.people.length+' people · '+c.duration+' minutes weekly · Starting '+date(r.fixed.events[0].t),btn('page:2','Edit meeting')+applyButton())+metrics()+'<div class="grid">'+map()+'<section>'+bars()+'</section></div><section><div class="split"><h2>'+(c.applied?'Applied schedule':'Proposed schedule')+'</h2>'+btn('page:3','View breakdown →')+'</div>'+summary()+meetings(view)+'<small>Orange times show minutes outside working hours. The calendar uses the original schedule until you apply a plan.</small></section>'
+ return intro('Team overview',c.people.length+' people · '+c.duration+' minutes weekly · Original start '+clock(c.slot*30)+' '+tz(),btn('page:2','Edit meeting')+applyButton())+periodPicker()+metrics()+'<div class="grid">'+map()+'<section>'+bars()+'</section></div><section><div class="split"><h2>'+(c.applied?'Applied schedule':'Proposed schedule')+'</h2>'+'<div class="flex">'+btn('brief','Team summary')+btn('page:3','View breakdown →')+'</div>'+'</div>'+summary()+meetings(view)+'<small>Orange times show minutes outside working hours. The calendar uses the original schedule until you apply a plan.</small></section>'
 }
 function team(){
  return intro('Team availability','Set local hours and working days. Times follow each location’s clock.',btn('new','New team')+btn('editTeam','Manage team')+btn('member','+ Add member','primary'))+'<section>'+table(['Member','Local time','Hours','Working days',''],c.people.map((p,i)=>[person(p),'<span data-clock="'+p.zone+'"></span>',range(p),p.days.map(d=>weekdays[d]).join(' '),btn('member:'+i,'Edit')]))+'<p>Changing team settings resets the proposed schedule. Each workspace supports up to 20 people.</p></section>'+btn('page:2','Find a meeting →','primary')
@@ -100,22 +127,29 @@ function planner(){
  const times=Array.from({length:48},(_,i)=>[i,clock(i*30)])
  const day=r.weeks[week]
  const dst=c.people.filter(p=>new Set(r.fixed.events.map(e=>time(e.t,p.zone))).size>1)
- return intro('Meeting planner','Compare the same weekly slot with alternating starts across four dates.',btn('page:1','Edit team'))+
- '<section><h2>Original meeting</h2><div class="fields"><label>First date<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="'+c.date+'"></label>'+sel('offset','Time zone',[[330,'IST (India)'],[0,'UTC']],c.offset)+sel('slot','Start time',times,c.slot)+sel('duration','Duration',[15,30,45,60,90].map(n=>[n,n+' min']),c.duration)+sel('week','Inspect week',[0,1,2,3].map(i=>[i,date(r.fixed.events[i].t)]),week)+'</div>'+
+ return intro('Meeting planner','Compare the same weekly slot with alternating starts across '+c.period+' weeks.',btn('page:1','Edit team'))+periodPicker()+
+ '<section><div class="hostline">'+sel('host','Meeting organizer',[[-1,'No organizer selected'],...c.people.map((p,i)=>[i,p.name+' · '+city(p.zone)])],c.host)+(c.host<0?'<small>Choose who runs the meeting to see their local schedule.</small>':'<label><input type="checkbox" id="protect" '+(c.protect?'checked':'')+'> Prioritize organizer’s working hours after days off</label>')+'</div><h2>Original meeting</h2><div class="fields"><label>First date<input id="date" type="date" min="2000-01-01" max="2099-12-31" value="'+c.date+'"></label>'+sel('offset','Time zone',[[330,'IST (India)'],[0,'UTC']],c.offset)+sel('slot','Start time',times,c.slot)+sel('duration','Duration',[15,30,45,60,90].map(n=>[n,n+' min']),c.duration)+sel('week','Inspect week',r.fixed.events.map((e,i)=>[i,'W'+(i+1)+' · '+date(e.t)]),week)+'</div>'+
  '<div class="split"><h3>Availability · '+tz()+'</h3><small>Click a block to change the original start</small></div><div class="scroll"><div class="heat"><span></span>'+Array.from({length:12},(_,i)=>'<span style="grid-column:span 4">'+clock(i*120)+'</span>').join('')+'</div>'+c.people.map((p,i)=>'<div class="heat"><span>'+esc(p.name)+'</span>'+day.map(e=>{
  const a=e.stats[i],label=esc(p.name)+' · '+time(e.t)+' '+tz()+' / '+time(e.t,p.zone)+' local · '+a.outside+' min outside'
  return '<button title="'+label+'" aria-label="'+label+'" data-do="slot:'+e.i+'" class="'+(a.off?'off':a.outside?'':'available')+(c.slot===e.i?' selected':'')+'"></button>'
  }).join('')+'</div>').join('')+'</div><p>Green fits the whole meeting. Peach runs outside hours. Grey touches a day off.</p>'+tag(day.filter(e=>e.stats.every(x=>!x.outside)).length+' shared slots this week')+(dst.length?'<div class="notice">Clock change during this series for '+dst.map(p=>esc(p.name)).join(', ')+'. Check the local times below.</div>':'')+'</section>'+
  '<div class="cards">'+r.choices.map((o,i)=>'<article class="choice '+(i===c.index?'chosen':'')+'">'+tag(i===0?'Recommended':o===r.steady?'Best fixed time':'Alternative')+'<h2>'+[...new Set(o.slots)].map(n=>clock(n*30)).join(' / ')+' '+tz()+'</h2><p>'+hm(o.outside)+' outside hours<br>'+hm(o.worst)+' highest individual load<br>'+hm(o.off)+' on days off</p>'+btn('choice:'+i,i===c.index?'Selected ✓':'Compare',i===c.index?'primary':'')+'</article>').join('')+'</div><section><div class="split"><h2>Review the change</h2>'+applyButton()+'</div>'+summary()+meetings(view)+'<details><summary>Original schedule</summary>'+meetings(r.fixed)+'</details></section>'
 }
+function weeklyBreakdown(){
+ const total=e=>e.stats.reduce((sum,s)=>sum+s.outside,0)
+ return '<section><h2>Week by week</h2><p>Team minutes outside working hours, including local clock changes.</p>'+table(['Week','Meeting · '+tz(),'Before','After','Outside hours'],view.events.map((e,i)=>[
+  i+1,date(e.t)+' · '+time(e.t),hm(total(r.fixed.events[i])),hm(total(e)),
+  e.stats.map((v,j)=>v.outside?esc(c.people[j].name)+' ('+v.outside+'m)':'').filter(Boolean).join(', ')||'None'
+ ]))+'</section>'
+}
 function analytics(){
- return intro('Fairness report','Original vs '+(c.applied?'applied':'proposed')+' · '+esc(c.name),btn('csv','↓ CSV')+btn('print','Print / PDF','primary'))+metrics()+
+ return intro('Fairness report','Original vs '+(c.applied?'applied':'proposed')+' · '+esc(c.name)+' · '+c.period+' weeks',btn('csv','↓ CSV')+btn('print','Print / PDF','primary'))+metrics()+
  '<section>'+bars()+table(['Person','Original','New','Change','New · days off'],c.people.map((p,i)=>{
  const a=r.fixed.people[i].outside,b=view.people[i].outside
  return [person(p),hm(a),hm(b),tag((b>a?'+':b<a?'−':'')+hm(Math.abs(b-a)),b>a),hm(view.people[i].off)]
- }))+'</section><section><h2>What if the pattern continues?</h2><p>Estimated team time outside work if these four weeks repeat. Future clock changes, holidays and absences may change the result.</p>'+table(['Period','Original','New'],[['4 weeks',hm(r.fixed.outside),hm(view.outside)],['Average month',hm(Math.round(r.fixed.outside*13/12)),hm(Math.round(view.outside*13/12))],['52 weeks',hm(r.fixed.outside*13),hm(view.outside*13)]])+'</section>'+method()
+ }))+'</section>'+weeklyBreakdown()+'<section><h2>What if the pattern continues?</h2><p>Estimated team time outside work if this '+c.period+'-week pattern repeats. Future clock changes, holidays and absences may change the result.</p>'+table(['Period','Original','New'],[[c.period+' weeks',hm(r.fixed.outside),hm(view.outside)],['Average month',hm(Math.round(r.fixed.outside*52/c.period/12)),hm(Math.round(view.outside*52/c.period/12))],['52 weeks',hm(Math.round(r.fixed.outside*52/c.period)),hm(Math.round(view.outside*52/c.period))]])+'</section>'+method()
 }
-function method(){return '<section><h2>How the score works</h2><p>Fairness = 100 × (1 − highest individual minutes outside work ÷ total meeting minutes per person), rounded. A score of 100 means every meeting fits everyone’s hours.</p><p>For each of 48 half-hour starts in week one, we try 48 starts in week two. Weeks three and four repeat those starts. We minimize minutes on days off first, then the largest individual burden, then total minutes outside hours. Ties favor smaller shifts back into working hours and proximity to your original time.</p><small>2,304 patterns · Four weekly dates · No holiday or busy-calendar data. Working windows must end on the same day.</small></section>'}
+function method(){return '<section><h2>How the score works</h2><p>Fairness = 100 × (1 − highest individual minutes outside work ÷ total meeting minutes per person), rounded. A score of 100 means every meeting fits everyone’s hours.</p><p>For each of 48 half-hour starts in week one, we try 48 starts in week two. The pair repeats for the selected period. We minimize minutes on days off first, then any protected organizer’s outside minutes, then the largest individual burden, then total minutes outside hours. Ties favor smaller shifts back into working hours and proximity to your original time.</p><small>2,304 patterns · '+c.period+' weekly dates · No holiday or busy-calendar data. Working windows must end on the same day.</small></section>'}
 function calendarPage(){
  const actual=c.applied?view:r.fixed
  const first=new Date(c.date+'T00:00Z'),d=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+month,1))
@@ -124,7 +158,7 @@ function calendarPage(){
  const e=actual.events.find(e=>new Date(e.t+c.offset*60000).toISOString().slice(0,10)===new Date(+d+i*S.day).toISOString().slice(0,10))
  return '<div class="cell '+(e?'meet':'')+'">'+(i+1)+(e?'<br><b>'+time(e.t)+'</b>':'')+'</div>'
  }).join('')
- return intro('Team calendar',(c.applied?'Applied schedule':'Original schedule')+' · '+tz()+' · '+c.duration+' min',applyButton())+'<section><div class="split"><h2>'+fmt(d,'UTC',{month:'long',year:'numeric'})+'</h2><div class="flex">'+(mode==='month'?btn('previous','‹ Prev')+btn('next','Next ›'):'')+btn('mode',mode==='month'?'Weekly list':'Month grid')+'</div></div>'+(mode==='month'?'<div class="scroll"><div class="month">'+weekdays.map(w=>'<b>'+w+'</b>').join('')+'<div></div>'.repeat(d.getUTCDay())+cells+'</div></div>':'<p>All four weekly calls are listed below.</p>')+'</section><section><div class="split"><h2>Four weekly calls</h2>'+btn('export','Export .ics','primary')+'</div>'+meetings(actual,true)+'<p>Use Google links for individual events or import the calendar file into Outlook, Apple Calendar or Google Calendar. Applying a plan changes this workspace only. No invitations are sent.</p></section>'
+ return intro('Team calendar',(c.applied?'Applied schedule':'Original schedule')+' · '+tz()+' · '+c.duration+' min · '+c.period+' weeks',applyButton())+'<section><div class="split"><h2>'+fmt(d,'UTC',{month:'long',year:'numeric'})+'</h2><div class="flex">'+(mode==='month'?btn('previous','‹ Prev')+btn('next','Next ›'):'')+btn('mode',mode==='month'?'Weekly list':'Month grid')+'</div></div>'+(mode==='month'?'<div class="scroll"><div class="month">'+weekdays.map(w=>'<b>'+w+'</b>').join('')+'<div></div>'.repeat(d.getUTCDay())+cells+'</div></div>':'<p>All '+c.period+' weekly calls are listed below.</p>')+'</section><section><div class="split"><h2>'+c.period+' weekly calls</h2>'+btn('export','Export .ics','primary')+'</div>'+meetings(actual,true)+'<p>Use Google links for individual events or import the calendar file into Outlook, Apple Calendar or Google Calendar. Applying a plan changes this workspace only. No invitations are sent.</p></section>'
 }
 const modal=$('modal')
 function dialog(title,html,submit,extra=''){
@@ -147,7 +181,7 @@ function download(text,name,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 function share(){
- const payload={date:c.date,offset:c.offset,duration:c.duration,slot:c.slot,applied:c.applied,index:c.index,people:c.people.map(({zone,start,end,days},i)=>({name:'Member '+(i+1),zone,start,end,days})),name:'Shared team'}
+ const payload={period:c.period,host:c.host,protect:c.protect,date:c.date,offset:c.offset,duration:c.duration,slot:c.slot,applied:c.applied,index:c.index,people:c.people.map(({zone,start,end,days},i)=>({name:'Member '+(i+1),zone,start,end,days})),name:'Shared team'}
  const url=location.href.split('#')[0].split('?')[0]+'#plan='+encodeURIComponent(JSON.stringify(payload))
  modal.innerHTML='<h2>Share a snapshot</h2><p>Anyone with the link can see locations, working hours, working days and meeting settings. Names are removed. Changes do not sync.</p><input id="url" readonly aria-label="Share link"><br>'+btn('close','Close')+' '+btn('copy','Copy link','primary')
  $('url').value=url;modal.showModal()
@@ -162,6 +196,9 @@ document.addEventListener('click',async e=>{
  case 'theme':db.dark=document.body.classList.toggle('dark');save();break
  case 'pin':whichPerson=i;render();break
  case 'apply':c.applied=!c.applied;render();toast(c.applied?'Applied locally. Calendar updated.':'Original schedule restored.');break
+ case 'period':if(i!==c.period){c.period=S.period(i);reset()}break
+ case 'brief':brief();break
+ case 'copyBrief':try{await navigator.clipboard.writeText($('briefText').value);modal.close();toast('Copied for your team')}catch{$('briefText').select();el.textContent='Press ⌘C or Ctrl+C'}break
  case 'slot':c.slot=i;c.index=0;c.applied=false;render();break
  case 'choice':if(c.index!==i){c.index=i;c.applied=false;render()}break
  case 'export':download(S.ics(c.applied?view:r.fixed,c.duration),'FairHour-'+(c.applied?'applied':'original')+'.ics','text/calendar');toast(c.applied?'Exported applied schedule':'Exported original schedule');break
@@ -185,12 +222,12 @@ document.addEventListener('click',async e=>{
  },!add&&db.teams.length>1?btn('delete','Delete team'):'');break}
  case 'delete':if(confirm('Delete this local team and schedule?')){db.teams.splice(db.active,1);db.active=0;modal.close();render()}break
  case 'member':member(i);break
- case 'remove':if(confirm('Remove this member from this team?')){c.people.splice(i,1);modal.close();reset()}break
+ case 'remove':if(confirm('Remove this member from this team?')){if(c.host===i)c.host=-1;else if(c.host>i)c.host--;c.people.splice(i,1);modal.close();reset()}break
  case 'previous':month--;render();break
  case 'next':month++;render();break
  case 'mode':mode=mode==='month'?'list':'month';render();break
  case 'csv':{
- const rows=[['Name','Zone','Original outside min','New outside min','New day-off min'],...c.people.map((p,j)=>[p.name,p.zone,r.fixed.people[j].outside,view.people[j].outside,view.people[j].off])]
+ const rows=[['Name','Zone','Weeks','First date','Organizer','Original outside min','New outside min','New day-off min'],...c.people.map((p,j)=>[p.name,p.zone,c.period,c.date,j===c.host?"Yes":"No",r.fixed.people[j].outside,view.people[j].outside,view.people[j].off])]
  download(rows.map(row=>row.map(v=>'"'+String(v).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n'),'FairHour.csv','text/csv');break}
  case 'print':window.print();break
  }
@@ -199,6 +236,8 @@ document.addEventListener('change',e=>{
  const {id,value}=e.target
  if(id==='clone'){$('first').disabled=$('firstZone').disabled=e.target.checked;return}
  if(id==='teams'){db.active=+value;month=week=whichPerson=0;render();return}
+ if(id==='protect'){c.protect=e.target.checked;reset();return}
+ if(id==='host'){c.host=+value;c.protect=false;reset();return}
  if(id==='week'){week=+value;render();return}
  if(!['date','duration','slot','offset'].includes(id))return
  if(id==='offset'){
