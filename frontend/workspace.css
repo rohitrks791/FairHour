@@ -94,3 +94,32 @@ main header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align
 .pieLayout li span{overflow-wrap:anywhere}
 .emptyPie{padding:36px 16px;text-align:center;background:var(--soft);color:var(--mint);border-radius:14px}
 @media print{.reports{display:block;print-color-adjust:exact;-webkit-print-color-adjust:exact}.weekPlot{min-width:0!important}.reports section{break-inside:avoid}}
+.reportOverview{border-top:4px solid var(--mint)}
+.reportOverview h2{font-size:clamp(23px,2.6vw,34px);line-height:1.2;margin:12px 0 6px;letter-spacing:-.03em}
+.reportOverview p{margin:6px 0 14px}
+.reportTotals{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-radius:14px;padding:16px 0;margin:18px 0}
+.reportTotals>div{padding:0 20px;color:var(--dim);font-size:14px}
+.reportTotals>div+div{border-left:1px solid var(--line)}
+.reportTotals b{color:var(--ink);display:block;font-size:23px;letter-spacing:-.03em}
+.reportAsk{background:var(--soft);color:var(--mint);padding:12px 16px;border-radius:10px;font-weight:600;overflow-wrap:anywhere}
+.reportAsk.attention{background:var(--warm);color:var(--orange)}
+.memberImpact{display:grid;grid-template-columns:minmax(160px,1fr) 2fr minmax(135px,auto);gap:18px;align-items:center;border-top:1px solid var(--line);padding:14px 0;break-inside:avoid}
+.memberImpact .person{overflow-wrap:anywhere;min-width:0}
+.callNotes{color:var(--dim);font-size:14px}
+.memberDelta{text-align:right}
+.memberDelta small{display:block}
+.moreReport summary{padding:10px 0}
+.moreReport details{border-top:1px solid var(--line);margin-top:6px}
+@media(max-width:1000px){
+ .memberImpact{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .callNotes{grid-area:2/1/3/3}
+ .memberDelta{grid-area:1/2;font-size:14px}
+}
+@media(max-width:650px){
+ .reportTotals{display:block;padding:4px 14px}
+ .reportTotals>div{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0}
+ .reportTotals>div+div{border-left:none;border-top:1px solid var(--line)}
+ .reportTotals b{font-size:16px;text-align:right}
+ .memberImpact .avatar{display:none}
+ .memberDelta{max-width:125px}
+}

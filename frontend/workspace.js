@@ -161,12 +161,59 @@ function planner(){
  }).join('')+'</div>').join('')+'</div><p>Green fits the whole meeting. Peach runs outside hours. Grey touches a day off.</p>'+tag(day.filter(e=>e.stats.every(x=>!x.outside)).length+' shared slots this week')+'</details>'+(dst.length?'<div class="notice">Clock change during this series for '+dst.map(p=>esc(p.name)).join(', ')+'. Check the local times below.</div>':'')+'</section>'+
  '<section>'+explain()+summary()+meetings(view)+'<details><summary>Compare with original times</summary>'+meetings(r.fixed)+'</details></section><h2>Other scheduling options</h2><p>Choose a time to preview it above.</p><div class="cards">'+r.choices.map((o,i)=>'<article class="choice '+(i===c.index?'chosen':'')+'">'+tag(i===0?'Recommended':o===r.steady?'Best fixed time':'Alternative')+'<h2>'+[...new Set(o.slots)].map(n=>clock(n*30)).join(' / ')+' '+tz()+'</h2><p>'+hm(o.outside)+' outside hours<br>'+hm(o.worst)+' most for one person<br>'+hm(o.off)+' on days off</p>'+btn('choice:'+i,i===c.index?'Selected ✓':'Preview this plan',i===c.index?'primary':'')+'</article>').join('')+'</div>'
 }
+function durationText(n){
+ const hours=Math.floor(n/60),mins=n%60
+ return [hours?hours+' hour'+(hours===1?'':'s'):'',mins||!hours?mins+' min':''].filter(Boolean).join(' ')
+}
+function reportTime(t,zone=base){
+ const n=S.wall(t,zone).n
+ return (Math.floor(n/60)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')
+}
+function callReason(event,p,i){
+ const stat=event.stats[i]
+ if(!stat.outside)return ''
+ const reasons=new Set()
+ for(let m=0;m<c.duration;m+=15){
+  const {n,d}=S.wall(event.t+m*60000,p.zone)
+  if(!p.days.includes(d))reasons.add('day off')
+  else{
+   if(n<p.start)reasons.add('early')
+   if(n+15>p.end)reasons.add('late')
+  }
+ }
+ return [...reasons].join(' + ')
+}
+function memberImpact(){
+ const rows=c.people.map((p,i)=>{
+  const before=r.fixed.people[i].outside,after=view.people[i].outside
+  const groups=new Map()
+  view.events.forEach((e,w)=>{
+   const reason=callReason(e,p,i)
+   if(!reason)return
+   const key=reportTime(e.t,p.zone)+' local · '+reason+' · '+durationText(e.stats[i].outside)+' outside hours'
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(w+1)
+  })
+  const note=[...groups].map(([key,weeks])=>'<div>Week'+(weeks.length>1?'s':'')+' '+weeks.join(', ')+' · '+key+'</div>').join('')
+  const delta=after-before
+  return {delta,after,html:'<div class="memberImpact">'+person(p)+'<div class="callNotes">'+(note||'All calls fit working hours.')+'</div><div class="memberDelta"><b class="'+(delta>0?'bad':delta<0?'good':'')+'">'+(delta?durationText(Math.abs(delta))+(delta>0?' more':' less'):'No change')+'</b><small>'+durationText(before)+' → '+durationText(after)+'</small></div></div>'}
+ }).sort((a,b)=>b.delta-a.delta||b.after-a.after)
+ return '<section><div class="split"><h2>What changes for each person?</h2>'+btn('brief','Team summary')+'</div><p>Times are local to each person. The arrow shows time outside work before and after the change across all '+c.period+' calls.</p>'+rows.map(row=>row.html).join('')+'</section>'
+}
+function reportOverview(){
+ const diff=r.fixed.outside-view.outside
+ const extra=c.people.filter((p,i)=>view.people[i].outside>r.fixed.people[i].outside)
+ const same=view.slots.every(slot=>slot===c.slot)
+ const times=[...new Set(view.events.map(e=>reportTime(e.t)))]
+ const headline=!view.outside?'Every call fits everyone’s working hours':diff?durationText(Math.abs(diff))+(diff>0?' less':' more')+' outside working hours':'The team total stays the same'
+ const original=reportTime(r.fixed.events[0].t)+' '+tz()
+ const change=same?'Keep the original '+original+' meeting.':(times.length===1?'Move the call to ':'Alternate between ')+times.join(' and ')+' '+tz()+'.'
+ const most=view.worst===r.fixed.worst?'The highest total for one person stays at '+durationText(view.worst)+'.':'The highest total for one person '+(view.worst<r.fixed.worst?'drops':'rises')+' from '+durationText(r.fixed.worst)+' to '+durationText(view.worst)+'.'
+ const ask=extra.length===1?'Check with '+esc(extra[0].name)+' about the extra '+durationText(view.people[c.people.indexOf(extra[0])].outside-r.fixed.people[c.people.indexOf(extra[0])].outside)+' outside working hours.':extra.length?'Check with '+extra.slice(0,3).map(p=>esc(p.name)).join(', ')+(extra.length>3?' and '+(extra.length-3)+' others':'')+'. '+(extra.length===1?'This person has':'These teammates have')+' more time outside work.':'Nobody takes on more time outside work.'
+ return '<section class="reportOverview"><div class="split">'+tag(c.applied?'Applied schedule':'Preview · not applied')+btn('page:2','Review in planner →')+'</div><h2>'+headline+'</h2><p>'+(same?'':'Original meeting at '+original+' every week. ')+change+'</p><div class="reportTotals"><div>Original team total<b>'+durationText(r.fixed.outside)+'</b></div><div>'+(c.applied?'Applied':'Proposed')+' team total<b>'+durationText(view.outside)+'</b></div><div>Calls outside at least one person’s hours<b>'+view.events.filter(e=>e.stats.some(s=>s.outside)).length+' of '+c.period+'</b></div></div><p>'+(c.people.length>1?'A 30-minute call outside work for two people counts as 1 team hour. ':'')+most+'</p><div class="reportAsk '+(extra.length||view.off?'attention':'')+'">'+ask+(view.off?' Includes '+durationText(view.off)+' on days off.':'')+'</div></section>'
+}
 function weeklyBreakdown(){
- const total=e=>e.stats.reduce((sum,s)=>sum+s.outside,0)
- return '<section><h2>Week by week</h2><p>Team minutes outside working hours, including local clock changes.</p>'+table(['Week','Meeting · '+tz(),'Before','After','Outside hours'],view.events.map((e,i)=>[
-  i+1,date(e.t)+' · '+time(e.t),hm(total(r.fixed.events[i])),hm(total(e)),
-  e.stats.map((v,j)=>v.outside?esc(c.people[j].name)+' ('+v.outside+'m)':'').filter(Boolean).join(', ')||'None'
- ]))+'</section>'
+ return '<details><summary>See dates, meeting times and who is affected</summary>'+table(['Week','Meeting · '+tz(),'Outside working hours'],view.events.map((e,w)=>[w+1,date(e.t)+' · '+reportTime(e.t),e.stats.map((s,i)=>s.outside?esc(c.people[i].name)+' · '+durationText(s.outside):'').filter(Boolean).join('<br>')||'Everyone is within hours']))+'</details>'
 }
 function reportCharts(){
  const label=c.applied?'Applied':'Proposed'
@@ -188,21 +235,22 @@ function reportCharts(){
   angle+=360*p.value/view.outside
   return colors[i]+' '+start+'deg '+angle+'deg'
  })
- const legend=slices.map((p,i)=>'<li><i style="background:'+colors[i]+'"></i><span>'+esc(p.name)+'</span><b>'+hm(p.value)+' · '+Number((100*p.value/view.outside).toFixed(1))+'%</b></li>').join('')
- return '<div class="grid reports"><section><h2>After-hours minutes by week</h2><p>Combined across the team</p>'+
+ const legend=slices.map((p,i)=>'<li><i style="background:'+colors[i]+'"></i><span>'+esc(p.name)+'</span><b>'+durationText(p.value)+' · '+Number((100*p.value/view.outside).toFixed(1))+'%</b></li>').join('')
+ return '<div class="grid reports"><section><h2>Time outside work by week</h2><p>Minutes outside work across the team. Shorter bars mean fewer minutes.</p>'+
  '<div class="chartKey"><span>Original</span><span>'+label+'</span></div><div class="scroll"><div class="weekPlot" style="min-width:'+pairs.length*74+'px">'+columns+'</div></div></section>'+
- '<section><h2>Who takes the late or early calls?</h2><p>'+label+' schedule · '+hm(view.outside)+' outside working hours</p>'+
+ '<section><h2>Who takes the early or late calls?</h2><p>'+label+' schedule · '+durationText(view.outside)+' outside working hours, split by person.</p>'+
  (view.outside?'<div class="pieLayout"><div class="sharePie" aria-hidden="true" style="background:conic-gradient('+stops.join(',')+')"></div><ul>'+legend+'</ul></div>':
  '<div class="emptyPie">✓ Every meeting fits everyone’s working hours.</div>')+'</section></div>'
 }
 function analytics(){
- return intro('Fairness report','Original vs '+(c.applied?'applied':'proposed')+' · '+esc(c.name)+' · '+c.period+' weeks',btn('csv','↓ CSV')+btn('print','Print / PDF','primary'))+metrics()+
- reportCharts()+'<section><h2>Member breakdown</h2>'+table(['Person','Original','New','Change','New · days off'],c.people.map((p,i)=>{
- const a=r.fixed.people[i].outside,b=view.people[i].outside
- return [person(p),hm(a),hm(b),tag((b>a?'+':b<a?'−':'')+hm(Math.abs(b-a)),b>a),hm(view.people[i].off)]
- }))+'</section>'+weeklyBreakdown()+'<section><h2>What if the pattern continues?</h2><p>Estimated team time outside work if this '+c.period+'-week pattern repeats. Future clock changes, holidays and absences may change the result.</p>'+table(['Period','Original','New'],[[c.period+' weeks',hm(r.fixed.outside),hm(view.outside)],['Average month',hm(Math.round(r.fixed.outside*52/c.period/12)),hm(Math.round(view.outside*52/c.period/12))],['52 weeks',hm(Math.round(r.fixed.outside*52/c.period)),hm(Math.round(view.outside*52/c.period))]])+'</section>'+method()
+ const example=c.people.length>1?'If two people each join for 30 minutes after work, that counts as 1 hour for the team.':'Only minutes outside your working hours count.'
+ return intro('Meeting impact',esc(c.name)+' · '+c.period+' weekly calls · '+c.duration+' min each',btn('csv','Download CSV')+btn('print','Print / PDF'))+
+ reportOverview()+memberImpact()+reportCharts()+
+ '<section class="moreReport"><h2>More details</h2>'+weeklyBreakdown()+
+ '<details><summary>How do the totals work?</summary><p>'+example+' Meeting length stays the same. We count early starts, late finishes and calls on days off using each member’s local schedule.</p>'+metrics()+method()+'</details>'+
+ '<details><summary>What if this pattern repeats?</summary><p>Estimated time outside working hours. Future clock changes and time off may change these numbers.</p>'+table(['Period','Original',c.applied?'Applied':'Proposed'],[['Average month',durationText(Math.round(r.fixed.outside*52/c.period/12)),durationText(Math.round(view.outside*52/c.period/12))],['52 weeks',durationText(Math.round(r.fixed.outside*52/c.period)),durationText(Math.round(view.outside*52/c.period))]])+'</details></section>'
 }
-function method(){return '<section><h2>How the score works</h2><p>Fairness = 100 × (1 − highest individual minutes outside work ÷ total meeting minutes per person), rounded. A score of 100 means every meeting fits everyone’s hours.</p><p>For each of 48 half-hour starts in week one, we try 48 starts in week two. The pair repeats for the selected period. We minimize minutes on days off first, then any protected organizer’s outside minutes, then the largest individual burden, then total minutes outside hours. Ties favor smaller shifts back into working hours and proximity to your original time.</p><small>2,304 patterns · '+c.period+' weekly dates · No holiday or busy-calendar data. Working windows must end on the same day.</small></section>'}
+function method(){return '<p>The fairness score reflects the person with the most time outside work. A score of 100 means every call fits everyone’s hours. A score of 50 means the most affected person spends half their meeting time outside work.</p><p>FairHour checks 2,304 patterns. It avoids days off first, then considers organizer priority if selected, then limits the most time any one person spends outside work. It uses the hours you entered, without checking holidays or calendar availability.</p>'}
 function calendarPage(){
  const actual=c.applied?view:r.fixed
  const first=new Date(c.date+'T00:00Z'),d=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+month,1))
