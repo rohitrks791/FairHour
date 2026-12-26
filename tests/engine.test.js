@@ -1,6 +1,6 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
-const {plan,cost,calendar,local}=require('./engine')
+const {plan,cost,calendar,local}=require('../legacy/engine')
 const t=Date.parse('2026-12-28T17:00Z')
 const z=['America/Los_Angeles','Europe/London','Asia/Kolkata']
 test('sample cuts worst gap in half and alternates',()=>{

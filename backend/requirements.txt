@@ -1,0 +1,7 @@
+fastapi>=0.120,<1
+uvicorn>=0.34,<1
+redis>=6,<8
+psycopg[binary]>=3.2,<4
+tzdata
+argon2-cffi
+google-auth[requests]

@@ -39,15 +39,26 @@ These are simulated person-minutes. A team lead should discuss the new early cal
 - Snapshot links include working days, hours, zones and meeting details without member names. Anyone who receives the link can read that data. Browser storage is local and not encrypted. Avoid confidential data.
 - One daytime interval per person, 20 people per team, 2, 4, 8 or 12 weekly meetings, IST or UTC reference, no busy-calendar ingestion, holidays or overnight shifts. Reports extrapolate the sample rather than forecasting future clock changes.
 
+## Repository layout
+
+| Path | Responsibility |
+| --- | --- |
+| frontend/ | Workspace UI, styles, assets, API adapter and offline scheduler |
+| backend/ | FastAPI routes, account sessions and scheduling engine |
+| tests/ | Unit, API, authentication and scoring parity checks |
+| docs/history/ | Original development bundles |
+| legacy/ | Retired prototype, excluded from deployment |
+| index.html | Entry point shared by GitHub Pages and FastAPI |
+
 ## Develop
 
-Open index.html in a modern browser or serve with python3 -m http.server 8765 --bind 127.0.0.1 then open http://127.0.0.1:8765/. No build or API key required. Publish index.html, workspace.css, workspace.js, places.js, scheduler.js and fairhour.png together.
+Open index.html in a modern browser or serve with python3 -m http.server 8765 --bind 127.0.0.1 then open http://127.0.0.1:8765/. No build or API key required. Publish index.html together with the frontend directory.
 
 Run node --test on Node 24. GitHub Actions checks pushes and pull requests. scheduler.test.js covers the current app. engine.js, engine.test.js and ui.js are retained as the first prototype and are not loaded by the workspace. That prototype measured distance to working hours, a different metric.
 
 ## Provenance
 
-FairHour-history.bundle preserves the six initial development commits before the first browser upload. Run git clone FairHour-history.bundle original to inspect them. The public branch records browser releases and the CI configuration. FairHour-v2.bundle preserves the workspace development history through the v2 documentation commit. Run git clone FairHour-v2.bundle workspace-history to inspect it.
+FairHour-history.bundle preserves the six initial development commits before the first browser upload. Run git clone docs/history/FairHour-history.bundle original to inspect them. The public branch records browser releases and the CI configuration. FairHour-v2.bundle preserves the workspace development history through the v2 documentation commit. Run git clone docs/history/FairHour-v2.bundle workspace-history to inspect it.
 
 ## Full stack
 
@@ -57,8 +68,8 @@ Create a private .env with a random hexadecimal POSTGRES_PASSWORD before startin
 ( set -C; umask 077; printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env )
 docker compose up --build -d
 # Once /health responds on http://127.0.0.1:8766
-node integration.cjs
-docker compose exec -T app python check.py
+node tests/integration.cjs
+docker compose exec -T app python tests/check.py
 ```
 
 Open http://127.0.0.1:8766/ for FastAPI or /docs for the API. The Docker volume retains teams across restarts. Removing the volume deletes data. For hosting use Dockerfile with REDIS_URL and DATABASE_URL supplied as private environment variables. Require TLS for external database connections. Use /health for liveness.
@@ -69,6 +80,6 @@ Cloud backup explicitly saves all teams, including names, in PostgreSQL. Edits s
 
 ## Accounts
 
-FastAPI supports username and password accounts. Use Sign in → Create account and save a 15–128 character password in a password manager. No password recovery yet. Use Save teams to persist edits. Guest storage and legacy backup keys are separate. Passwords use Argon2id. Redis stores session references for up to seven days and can evict sessions earlier. Set COOKIE_SECURE=1 behind HTTPS outside Render. Run node auth-check.cjs against local Docker with synthetic accounts.
+FastAPI supports username and password accounts. Use Sign in → Create account and save a 15–128 character password in a password manager. No password recovery yet. Use Save teams to persist edits. Guest storage and legacy backup keys are separate. Passwords use Argon2id. Redis stores session references for up to seven days and can evict sessions earlier. Set COOKIE_SECURE=1 behind HTTPS outside Render. Run node tests/auth-check.cjs against local Docker with synthetic accounts.
 
 Google Identity Services is optional. Configure a Web OAuth client for the deployed origin and set GOOGLE_CLIENT_ID in the hosting environment. Do not publish a personal support email. The button stays hidden until configured. Accounts are keyed by Google subject and never merged by email.

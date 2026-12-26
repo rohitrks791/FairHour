@@ -5,7 +5,8 @@ import psycopg
 from psycopg.types.json import Jsonb
 from fastapi import Header, Response
 from fastapi.middleware.gzip import GZipMiddleware
-from scoring import analyze
+from .scoring import analyze
+from .accounts import install
 from datetime import date as Date
 import json
 from pathlib import Path
@@ -17,8 +18,9 @@ from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 from redis import Redis, RedisError
 
-ROOT = Path("/project")
-ZONES = json.loads((ROOT/"places.js").read_text().split("=", 1)[1])
+ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT/"frontend"
+ZONES = json.loads((ASSETS/"places.js").read_text().split("=", 1)[1])
 TTL = 86400
 cache = Redis.from_url(os.environ["REDIS_URL"], socket_timeout=2, socket_connect_timeout=2)
 app = FastAPI(title="FairHour")
@@ -192,17 +194,14 @@ def remove(key: Key, version: int):
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home():
-    return (ROOT/"index.html").read_text().replace('<script src="workspace.js?v=32"></script>',
-        '<script src="temporary.js"></script>')
+    return (ROOT/"index.html").read_text().replace('<script src="frontend/workspace.js?v=32"></script>',
+        '<script src="frontend/temporary.js"></script>')
 
 
-@app.get("/{asset}", include_in_schema=False)
+@app.get("/frontend/{asset}", include_in_schema=False)
 def asset_file(asset: str):
-    if asset == "temporary.js":
-        return FileResponse("/project/temporary.js")
-    if asset not in {"scheduler.js","workspace.js","workspace.css","places.js","fairhour.png"}:
+    if asset not in {"temporary.js","scheduler.js","workspace.js","workspace.css","places.js","fairhour.png"}:
         raise HTTPException(404)
-    return FileResponse(ROOT/asset)
+    return FileResponse(ASSETS/asset)
 
-from accounts import install
 install(app, database, cache, Workspace)

@@ -1,4 +1,4 @@
-const test=require('node:test'),assert=require('node:assert/strict'),S=require('./scheduler')
+const test=require('node:test'),assert=require('node:assert/strict'),S=require('../frontend/scheduler')
 const p=(zone,start,end)=>({zone,start:start*60,end:end*60,days:[1,2,3,4,5]})
 const team=[p('America/Los_Angeles',8,17),p('Europe/London',9,18),p('Europe/Berlin',9,18),p('Asia/Kolkata',10,20)]
 const config={people:team,date:'2027-01-04',offset:330,slot:45,duration:30}

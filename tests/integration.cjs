@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
-const S=require('./scheduler')
-const sample=JSON.parse(require('fs').readFileSync('workspace.js','utf8').split('\n')[0].slice(13,-1))
+const S=require('../frontend/scheduler')
+const sample=JSON.parse(require('fs').readFileSync(require('node:path').join(__dirname,'../frontend/workspace.js'),'utf8').split('\n')[0].slice(13,-1))
 const base='http://127.0.0.1:8766/api/'
 async function call(path,method,body,status,key){
  const headers={'Content-Type':'application/json'}

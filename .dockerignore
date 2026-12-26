@@ -1,0 +1,9 @@
+*
+!backend/
+!frontend/
+!index.html
+!tests/
+tests/*
+!tests/check.py
+**/__pycache__/
+**/.env*

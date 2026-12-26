@@ -1,4 +1,4 @@
-"""Run inside the app container with docker compose exec -T app python check.py."""
+"""Run inside the app container with docker compose exec -T app python tests/check.py."""
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
 import json, time
@@ -14,7 +14,7 @@ def call(path, data=None, status=200):
     except HTTPError as e:
         if e.code!=status: raise
 assert b'temporary.js' in call('')
-assert b'temporaryLink' in call('workspace.js')
+assert b'temporaryLink' in call('frontend/workspace.js')
 payload=dict(people=[dict(zone='Asia/Kolkata',start=540,end=1020,days=[1,2,3,4,5])],
              period=12,host=0,protect=True,date='2027-01-04',offset=330,duration=30,slot=45,applied=False,index=0)
 def post(obj):

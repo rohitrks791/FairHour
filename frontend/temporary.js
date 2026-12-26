@@ -44,7 +44,7 @@ async function bootPlanner(){
   catch{window.fhUser={offline:true}}
  }
  const script=document.createElement('script')
- script.src='/workspace.js'
+ script.src='/frontend/workspace.js'
  script.onload=()=>history.replaceState(null,'',location.pathname+hash)
  document.body.append(script)
 }
