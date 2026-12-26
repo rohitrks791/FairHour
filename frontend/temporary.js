@@ -237,8 +237,8 @@ function accountsUI(){
 function loginForm(create){
  const u=window.fhUser
  const title=create?'Create account':'Sign in'
- modal.innerHTML='<form id="authForm"><h2>'+title+'</h2><p>Access your saved teams on any device. Guest teams stay separate.</p><label>Username<input id="userName" autocomplete="username" pattern="[A-Za-z0-9_]{3,32}" title="3–32 letters, digits or underscores" maxlength="32" required></label><label>Password<input type="password" id="pass" autocomplete="'+(create?'new':'current')+'-password" minlength="15" maxlength="128" required></label>'+
- (create?'<small>Use 15–128 characters. Store your password safely. Password recovery is not available yet.</small>':'')+
+ modal.innerHTML='<form id="authForm"><h2>'+title+'</h2><p>Access your saved teams on any device. Guest teams stay separate.</p><label>Username<input id="userName" autocomplete="username" pattern="[A-Za-z0-9_]{3,32}" title="3–32 letters, digits or underscores" maxlength="32" required></label><label>Password<input type="password" id="pass" autocomplete="'+(create?'new':'current')+'-password" minlength="8" maxlength="128" required></label>'+
+ (create?'<small>Use 8–128 characters. Store your password safely. Password recovery is not available yet.</small>':'')+
  '<p id="authError" role="alert"></p><div class="flex"><button class="primary" id="authSubmit">'+title+'</button><button type="button" id="swapAuth">'+(create?'Sign in':'Create account')+'</button></div></form><div id="googleLogin"></div><p><button data-do="close">Continue as guest</button></p>'
  if(!modal.open)modal.showModal()
  $('swapAuth').onclick=()=>loginForm(!create)
