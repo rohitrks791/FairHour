@@ -136,14 +136,65 @@ async function apiAccount(path,method='GET',body){
   headers:{'Content-Type':'application/json','X-FairHour':'1','X-Account':window.fhUser?.identity||''},
   body:body?JSON.stringify(body):undefined})
  const data=await res.json()
- if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Check your details and try again.')
+ if(!res.ok)throw Object.assign(Error(typeof data.detail==='string'?data.detail:'Check your details and try again.'),{status:res.status})
  return data
 }
-let savedCopy
+let savedCopy,saveTimer,saving=false,paused=false,leaving=false,retries=0
+function statusText(text,state){
+ const el=$('storage')
+ el.dataset.state=state
+ el.textContent=text
+}
+function dirty(){return saving||savedCopy!==JSON.stringify(db)}
 function accountStatus(){
- const changed=!window.fhUser.version||savedCopy!==JSON.stringify(db)
- $('storage').textContent=changed?'Not saved to account':'Saved to account'
- $('accountSave').disabled=!changed
+ if(saving||paused||leaving)return
+ clearTimeout(saveTimer)
+ if(!dirty()){statusText('All changes saved','saved');return}
+ statusText('Saving…','pending')
+ saveTimer=setTimeout(flushAccount,450)
+}
+async function flushAccount(){
+ clearTimeout(saveTimer)
+ if(saving||paused||leaving||!dirty())return
+ const u=window.fhUser,snapshot=JSON.stringify(db)
+ const body=JSON.parse(snapshot)
+ body.teams.forEach(t=>{t.period=S.period(t.period);t.host??=-1;t.protect=!!t.protect})
+ saving=true
+ statusText('Saving…','pending')
+ try{
+  const result=await apiAccount('account?version='+u.version,'PUT',body)
+  u.version=result.version
+  savedCopy=snapshot
+  retries=0
+ }catch(e){
+  // A timeout can occur after the server has committed the write.
+  if(e.status===409){
+   const latest=await apiAccount('account').catch(()=>null)
+   if(latest?.identity===u.identity&&canonical(latest.data)===canonical(body)){
+    u.version=latest.version
+    savedCopy=snapshot
+    retries=0
+   }else{
+    paused=true
+    statusText('Not saved · newer version in another tab. Reload to review.','error')
+   }
+  }else if(e.status===401||e.status===403){
+   paused=true
+   statusText('Not saved · sign in again','error')
+  }else if(e.status===422){
+   statusText('Not saved · check team limits','error')
+   return
+  }else{
+   statusText('Not saved · retrying…','error')
+   saveTimer=setTimeout(flushAccount,Math.min(30000,1500*2**Math.min(5,retries++)))
+   return
+  }
+ }finally{saving=false}
+ accountStatus()
+}
+function canonical(value){
+ return JSON.stringify(value,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?
+  Object.fromEntries(Object.keys(v).sort().filter(k=>v[k]!==null).map(k=>[k,v[k]])):v)
 }
 function accountsUI(){
  const u=window.fhUser||{}
@@ -158,39 +209,28 @@ function accountsUI(){
   button.onclick=()=>u.offline?location.reload():loginForm(false)
   return
  }
- savedCopy=JSON.stringify(db)
- const saveButton=document.createElement('button')
- saveButton.id='accountSave'
- saveButton.textContent='Save teams'
- $('storage').before(saveButton)
- saveButton.onclick=async()=>{
-  const snapshot=JSON.stringify(db)
-  const body=JSON.parse(snapshot)
-  body.teams.forEach(t=>{t.period=S.period(t.period);t.host??=-1;t.protect=!!t.protect})
-  saveButton.disabled=true
-  try{
-   const result=await apiAccount('account?version='+u.version,'PUT',body)
-   u.version=result.version
-   savedCopy=snapshot
-   toast('Teams saved to your account')
-  }catch(e){toast(e.message)}
-  finally{accountStatus()}
- }
+ savedCopy=u.data?JSON.stringify(db):null
+ $('storage').setAttribute('role','status')
+ window.addEventListener('online',flushAccount)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAccount()})
  button.textContent='My account'
  button.onclick=()=>{
-  modal.innerHTML='<h2>My account</h2><p>Signed in as <b>'+esc(u.label)+'</b></p><p>Save teams before leaving to access them on another device. Guest backups are separate.</p><div class="flex"><button data-do="close">Close</button><button id="signOut">Sign out</button></div>'
+  modal.innerHTML='<h2>My account</h2><p>Signed in as <b>'+esc(u.label)+'</b></p><p>Team changes save automatically. Wait for “All changes saved” before leaving. Guest backups are separate.</p><div class="flex"><button data-do="close">Close</button><button id="signOut">Sign out</button></div>'
   $('signOut').onclick=async()=>{
-   if(savedCopy!==JSON.stringify(db)&&!confirm('Discard unsaved changes and sign out?'))return
+   if(saving){toast('Finishing your save. Please try again shortly.');return}
+   if(dirty()&&!confirm('Discard unsaved changes and sign out?'))return
+   leaving=true
+   clearTimeout(saveTimer)
    try{
     await apiAccount('logout','POST')
     savedCopy=JSON.stringify(db)
     location.reload()
-   }catch(e){toast(e.message)}
+   }catch(e){leaving=false;accountStatus();toast(e.message)}
   }
   modal.showModal()
  }
  window.addEventListener('beforeunload',e=>{
-  if(savedCopy!==JSON.stringify(db)){e.preventDefault();e.returnValue=''}
+  if(!leaving&&dirty()){e.preventDefault();e.returnValue=''}
  })
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 }

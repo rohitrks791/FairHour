@@ -168,9 +168,36 @@ function weeklyBreakdown(){
   e.stats.map((v,j)=>v.outside?esc(c.people[j].name)+' ('+v.outside+'m)':'').filter(Boolean).join(', ')||'None'
  ]))+'</section>'
 }
+function reportCharts(){
+ const label=c.applied?'Applied':'Proposed'
+ const outside=e=>e.stats.reduce((n,s)=>n+s.outside,0)
+ const pairs=view.events.map((e,i)=>[outside(r.fixed.events[i]),outside(e)])
+ const peak=Math.max(1,...pairs.flat())
+ const columns=pairs.map(([a,b],i)=>{
+  const title='Week '+(i+1)+' · Original '+hm(a)+' · '+label+' '+hm(b)
+  return '<div class="weekColumn" tabindex="0" role="img" aria-label="'+title+'" title="'+title+'"><div class="columnPair">'+
+   [a,b].map(v=>'<i style="height:'+100*v/peak+'%"><span>'+v+'</span></i>').join('')+
+   '</div><small>W'+(i+1)+'</small></div>'
+ }).join('')
+ const colors=['#087f73','#f29355','#6376ce','#ca5475','#70ad42','#9764b7','#3286ab']
+ const slices=view.people.map((p,i)=>({name:c.people[i].name,value:p.outside})).filter(p=>p.value).sort((a,b)=>b.value-a.value)
+ if(slices.length>7)slices.push({name:'Remaining members',value:slices.splice(6).reduce((n,p)=>n+p.value,0)})
+ let angle=0
+ const stops=slices.map((p,i)=>{
+  const start=angle
+  angle+=360*p.value/view.outside
+  return colors[i]+' '+start+'deg '+angle+'deg'
+ })
+ const legend=slices.map((p,i)=>'<li><i style="background:'+colors[i]+'"></i><span>'+esc(p.name)+'</span><b>'+hm(p.value)+' · '+Number((100*p.value/view.outside).toFixed(1))+'%</b></li>').join('')
+ return '<div class="grid reports"><section><h2>After-hours minutes by week</h2><p>Combined across the team</p>'+
+ '<div class="chartKey"><span>Original</span><span>'+label+'</span></div><div class="scroll"><div class="weekPlot" style="min-width:'+pairs.length*74+'px">'+columns+'</div></div></section>'+
+ '<section><h2>Who takes the late or early calls?</h2><p>'+label+' schedule · '+hm(view.outside)+' outside working hours</p>'+
+ (view.outside?'<div class="pieLayout"><div class="sharePie" aria-hidden="true" style="background:conic-gradient('+stops.join(',')+')"></div><ul>'+legend+'</ul></div>':
+ '<div class="emptyPie">✓ Every meeting fits everyone’s working hours.</div>')+'</section></div>'
+}
 function analytics(){
  return intro('Fairness report','Original vs '+(c.applied?'applied':'proposed')+' · '+esc(c.name)+' · '+c.period+' weeks',btn('csv','↓ CSV')+btn('print','Print / PDF','primary'))+metrics()+
- '<section>'+bars()+table(['Person','Original','New','Change','New · days off'],c.people.map((p,i)=>{
+ reportCharts()+'<section><h2>Member breakdown</h2>'+table(['Person','Original','New','Change','New · days off'],c.people.map((p,i)=>{
  const a=r.fixed.people[i].outside,b=view.people[i].outside
  return [person(p),hm(a),hm(b),tag((b>a?'+':b<a?'−':'')+hm(Math.abs(b-a)),b>a),hm(view.people[i].off)]
  }))+'</section>'+weeklyBreakdown()+'<section><h2>What if the pattern continues?</h2><p>Estimated team time outside work if this '+c.period+'-week pattern repeats. Future clock changes, holidays and absences may change the result.</p>'+table(['Period','Original','New'],[[c.period+' weeks',hm(r.fixed.outside),hm(view.outside)],['Average month',hm(Math.round(r.fixed.outside*52/c.period/12)),hm(Math.round(view.outside*52/c.period/12))],['52 weeks',hm(Math.round(r.fixed.outside*52/c.period)),hm(Math.round(view.outside*52/c.period))]])+'</section>'+method()
