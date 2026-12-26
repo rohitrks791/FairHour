@@ -57,6 +57,15 @@ function render(){
  c.protect=c.host>=0&&c.protect===true
  if(week>=c.period)week=0
  const key=JSON.stringify([c.period,c.host,c.protect,c.date,c.offset,c.slot,c.duration,c.people])
+ if(key!==memo && typeof serverSchedule==='function'){
+  document.querySelectorAll('main,aside').forEach(el=>el.inert=true)
+  $('crumb').textContent='Calculating meeting times…'
+  save()
+  serverSchedule(c).catch(()=>{toast('Server unavailable. Calculated on this device.');return S.analyze(c)})
+   .then(result=>{analysis=result;memo=key;render()})
+   .finally(()=>document.querySelectorAll('main,aside').forEach(el=>el.inert=false))
+  return
+ }
  if(key!==memo){analysis=S.analyze(c);memo=key}
  r=analysis;view=r.choices[c.index]||r.best
  $('teams').innerHTML=db.teams.map((x,i)=>'<option value="'+i+'" '+(i===db.active?'selected':'')+'>'+esc(x.name)+'</option>').join('')
@@ -200,7 +209,15 @@ function share(){
  const payload={period:c.period,host:c.host,protect:c.protect,date:c.date,offset:c.offset,duration:c.duration,slot:c.slot,applied:c.applied,index:c.index,people:c.people.map(({zone,start,end,days},i)=>({name:'Member '+(i+1),zone,start,end,days})),name:'Shared team'}
  const url=location.href.split('#')[0].split('?')[0]+'#plan='+encodeURIComponent(JSON.stringify(payload))
  modal.innerHTML='<h2>Share a snapshot</h2><p>Anyone with the link can see locations, working hours, working days and meeting settings. Names are removed. Changes do not sync.</p><input id="url" readonly aria-label="Share link"><br>'+btn('close','Close')+' '+btn('copy','Copy link','primary')
- $('url').value=url;modal.showModal()
+ $('url').value=url
+ if(typeof temporaryLink==='function'){
+  const extra=document.createElement('div')
+  extra.innerHTML='<hr><p id="linkStatus">Optional: store this snapshot without names in Redis for up to 24 hours. Local links only work on this device.</p><button type="button">Create 24-hour link</button>'
+  const make=extra.querySelector('button')
+  make.onclick=()=>temporaryLink(payload,make)
+  modal.append(extra)
+ }
+ modal.showModal()
 }
 function navigate(i){which=i;render();window.scrollTo(0,0)}
 document.addEventListener('click',async e=>{
@@ -265,5 +282,6 @@ document.addEventListener('change',e=>{
  }else c[id]=+value
  reset()
 })
+if(!shared && typeof cloudTeams==='function')cloudTeams()
 render();setInterval(tick,30000);if(notice)toast(notice)
 

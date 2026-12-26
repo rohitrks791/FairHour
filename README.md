@@ -48,3 +48,21 @@ Run node --test on Node 24. GitHub Actions checks pushes and pull requests. sche
 ## Provenance
 
 FairHour-history.bundle preserves the six initial development commits before the first browser upload. Run git clone FairHour-history.bundle original to inspect them. The public branch records browser releases and the CI configuration. FairHour-v2.bundle preserves the workspace development history through the v2 documentation commit. Run git clone FairHour-v2.bundle workspace-history to inspect it.
+
+## Full stack
+
+Create a private .env with a random hexadecimal POSTGRES_PASSWORD before starting. Never commit this file.
+
+```sh
+( set -C; umask 077; printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env )
+docker compose up --build -d
+# Once /health responds on http://127.0.0.1:8766
+node integration.cjs
+docker compose exec -T app python check.py
+```
+
+Open http://127.0.0.1:8766/ for FastAPI or /docs for the API. The Docker volume retains teams across restarts. Removing the volume deletes data. For hosting use Dockerfile with REDIS_URL and DATABASE_URL supplied as private environment variables. Require TLS for external database connections. Use /health for liveness.
+
+FastAPI runs scoring.py with the same ranking rules as scheduler.js. Each schedule sends dates, zones and availability without names. Redis caches results for 15 minutes. Cache failures bypass Redis. Browser scoring remains available on API failure and on GitHub Pages. Short links store unnamed snapshots for up to 24 hours and can disappear earlier if Redis resets.
+
+Cloud backup explicitly saves all teams, including names, in PostgreSQL. Edits stay local until saved again. Store the private key in a password manager. Anyone holding the key can read, replace or delete the backup. The server stores only its hash. Restore replaces local teams. Concurrent changes require restoring before another update. There is no key recovery or automatic sync. This portfolio app has no organization accounts or abuse controls. Use sample data for public evaluations.

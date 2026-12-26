@@ -1,1 +1,1 @@
-Keep the app static, offline and dependency-free. Use IANA zones and UTC instants. Never store personal schedules remotely. Run node --test before release. Review date boundaries and daylight saving transitions. Document scoring changes.
+Preserve the static offline version and API scoring parity. Use IANA zones and UTC instants. Exclude names from scheduling and sharing. Save named teams only on explicit cloud backup. Run node --test and node integration.cjs before release. Review daylight saving and date boundaries. Document scoring changes.

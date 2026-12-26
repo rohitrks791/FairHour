@@ -1,0 +1,21 @@
+services:
+  - type: keyvalue
+    name: fairhour-cache
+    plan: free
+    region: singapore
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+  - type: web
+    name: fairhour-planner
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: fairhour-cache
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
