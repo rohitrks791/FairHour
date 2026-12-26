@@ -24,7 +24,7 @@ cookie = "__Host-fairhour" if secure else "fairhour-local"
 
 class Login(BaseModel):
     username: str = Field(pattern=r"^[a-zA-Z0-9_]{3,32}$")
-    password: str = Field(min_length=15, max_length=128)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class GoogleLogin(BaseModel):
