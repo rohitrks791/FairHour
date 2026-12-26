@@ -9,9 +9,9 @@ async function call(path,expected,body,method=body?'POST':'GET'){
  return r.json()
 }
 async function run(){
- const user={username:'test_'+randomBytes(8).toString('hex'),password:randomBytes(24).toString('hex')}
+ const user={username:'test_'+randomBytes(8).toString('hex'),password:randomBytes(4).toString('hex')}
  const data={teams:[{...JSON.parse(require('fs').readFileSync(require('node:path').join(__dirname,'../frontend/workspace.js'),'utf8').split('\n')[0].slice(13,-1)),period:4,applied:false,index:0,host:-1,protect:false}],active:0,dark:false}
- await call('auth/signup',422,{...user,password:'short'})
+ await call('auth/signup',422,{...user,password:user.password.slice(0,7)})
  await call('auth/signup',200,user)
  await call('auth/signup',409,user)
  identity=(await call('account',200)).identity
