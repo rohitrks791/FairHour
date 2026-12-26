@@ -80,6 +80,6 @@ Cloud backup explicitly saves all teams, including names, in PostgreSQL. Edits s
 
 ## Accounts
 
-FastAPI supports username and password accounts. Use Sign in → Create account and save a 15–128 character password in a password manager. No password recovery yet. Use Save teams to persist edits. Guest storage and legacy backup keys are separate. Passwords use Argon2id. Redis stores session references for up to seven days and can evict sessions earlier. Set COOKIE_SECURE=1 behind HTTPS outside Render. Run node tests/auth-check.cjs against local Docker with synthetic accounts.
+FastAPI supports username and password accounts. Use Sign in → Create account and save an 8–128 character password in a password manager. No password recovery yet. Signed-in edits save automatically. Guest storage and legacy backup keys are separate. Passwords use Argon2id. Redis stores session references for up to seven days and can evict sessions earlier. Set COOKIE_SECURE=1 behind HTTPS outside Render. Run node tests/auth-check.cjs against local Docker with synthetic accounts.
 
 Google Identity Services is optional. Configure a Web OAuth client for the deployed origin and set GOOGLE_CLIENT_ID in the hosting environment. Do not publish a personal support email. The button stays hidden until configured. Accounts are keyed by Google subject and never merged by email.
